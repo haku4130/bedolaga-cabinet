@@ -5431,6 +5431,28 @@
         "panel_user_not_found": "面板中未找到该用户",
         "link_exists": "该用户的链接已存在",
         "referrer_not_found": "未找到推荐人"
+      },
+      "form": {
+        "createTitle": "新客户",
+        "editTitle": "编辑客户",
+        "panelUsername": "面板用户名",
+        "location": "位置",
+        "server": "服务器",
+        "exitIp": "出口 IP",
+        "referrer": "推荐人",
+        "noReferrer": "无推荐人",
+        "isFree": "免费链接",
+        "price": "每期金额，₽",
+        "period": "周期（月）",
+        "paidUntil": "已付至",
+        "cost": "每月成本，₽",
+        "note": "备注",
+        "people": "人员",
+        "personName": "姓名",
+        "personContact": "联系方式",
+        "addPerson": "添加人员",
+        "removePerson": "移除人员",
+        "noAccess": "无编辑权限"
       }
     }
   },

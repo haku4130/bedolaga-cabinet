@@ -96,6 +96,7 @@ const AdminSettings = lazyWithRetry(() => import('./pages/AdminSettings'));
 const AdminGraceAccess = lazyWithRetry(() => import('./pages/AdminGraceAccess'));
 const AdminPrivateClients = lazyWithRetry(() => import('./pages/AdminPrivateClients'));
 const AdminPrivateClientDetail = lazyWithRetry(() => import('./pages/AdminPrivateClientDetail'));
+const AdminPrivateClientForm = lazyWithRetry(() => import('./pages/AdminPrivateClientForm'));
 const AdminApps = lazyWithRetry(() => import('./pages/AdminApps'));
 const AdminWheel = lazyWithRetry(() => import('./pages/AdminWheel'));
 const AdminTariffs = lazyWithRetry(() => import('./pages/AdminTariffs'));
@@ -751,6 +752,28 @@ function App() {
             <PermissionRoute permission="private_clients:read">
               <LazyPage>
                 <AdminPrivateClients />
+              </LazyPage>
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/admin/private-clients/create"
+          element={
+            <PermissionRoute permission="private_clients:edit">
+              <LazyPage>
+                <AdminPrivateClientForm />
+              </LazyPage>
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/admin/private-clients/:id/edit"
+          element={
+            <PermissionRoute permission="private_clients:edit">
+              <LazyPage>
+                <RemountOnParam name="id">
+                  <AdminPrivateClientForm />
+                </RemountOnParam>
               </LazyPage>
             </PermissionRoute>
           }

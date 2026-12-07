@@ -5745,6 +5745,28 @@
         "panel_user_not_found": "User not found in the panel",
         "link_exists": "A link for this user already exists",
         "referrer_not_found": "Referrer not found"
+      },
+      "form": {
+        "createTitle": "New client",
+        "editTitle": "Edit client",
+        "panelUsername": "Panel username",
+        "location": "Location",
+        "server": "Server",
+        "exitIp": "Exit IP",
+        "referrer": "Referrer",
+        "noReferrer": "No referrer",
+        "isFree": "Free link",
+        "price": "Amount per period, ₽",
+        "period": "Period, months",
+        "paidUntil": "Paid until",
+        "cost": "Monthly cost, ₽",
+        "note": "Note",
+        "people": "People",
+        "personName": "Name",
+        "personContact": "Contact",
+        "addPerson": "Add person",
+        "removePerson": "Remove person",
+        "noAccess": "No permission to edit"
       }
     }
   },

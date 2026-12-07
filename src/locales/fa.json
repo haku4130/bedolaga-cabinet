@@ -5462,6 +5462,28 @@
         "panel_user_not_found": "کاربر در پنل پیدا نشد",
         "link_exists": "برای این کاربر لینک از قبل وجود دارد",
         "referrer_not_found": "معرف پیدا نشد"
+      },
+      "form": {
+        "createTitle": "مشتری جدید",
+        "editTitle": "ویرایش مشتری",
+        "panelUsername": "نام کاربری در پنل",
+        "location": "مکان",
+        "server": "سرور",
+        "exitIp": "IP خروجی",
+        "referrer": "معرف",
+        "noReferrer": "بدون معرف",
+        "isFree": "لینک رایگان",
+        "price": "مبلغ هر دوره، ₽",
+        "period": "دوره (ماه)",
+        "paidUntil": "پرداخت‌شده تا",
+        "cost": "هزینه ماهانه، ₽",
+        "note": "یادداشت",
+        "people": "افراد",
+        "personName": "نام",
+        "personContact": "راه ارتباطی",
+        "addPerson": "افزودن فرد",
+        "removePerson": "حذف فرد",
+        "noAccess": "اجازه ویرایش ندارید"
       }
     }
   },
