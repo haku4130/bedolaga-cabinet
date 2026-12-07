@@ -156,9 +156,7 @@ export default function AdminPrivateClients() {
                       <button
                         type="button"
                         className="btn-secondary"
-                        disabled={
-                          rebindMutation.isPending && rebindMutation.variables === entry.link_id
-                        }
+                        disabled={rebindMutation.isPending}
                         onClick={() => rebindMutation.mutate(entry.link_id)}
                       >
                         {t('admin.privateClients.rebind.action')}

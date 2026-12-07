@@ -216,6 +216,7 @@ async function renderPage(waitForContent = true) {
     </QueryClientProvider>,
   );
   if (waitForContent) await screen.findByText('Ссылок');
+  return client;
 }
 
 describe('список частных клиентов', () => {
@@ -418,11 +419,12 @@ describe('список частных клиентов', () => {
 
     it('после успеха обновляются список и карточка ссылки', async () => {
       state.candidates = { items: [], recreated, panel_available: true };
-      await renderPage();
+      const client = await renderPage();
       const refetch = calls.candidates;
       fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
 
       await waitFor(() => expect(calls.candidates).toBeGreaterThan(refetch));
+      expect(client.getQueryData(['admin-private-client', 2])).toEqual({ id: 2 });
     });
 
     it('кнопка заблокирована, пока запрос идёт', async () => {
@@ -442,6 +444,30 @@ describe('список частных клиентов', () => {
       expect(calls.rebind).toEqual([2]);
       release();
       await waitFor(() => expect(button.disabled).toBe(false));
+    });
+
+    it('пока идёт перепривязка, все кнопки блока заблокированы', async () => {
+      let release: () => void = () => {};
+      control.rebindHold = new Promise((resolve) => {
+        release = resolve;
+      });
+      state.candidates = {
+        items: [],
+        recreated: [...recreated, { link_id: 3, panel_user_id: 191, username: 'pl1_personal_c' }],
+        panel_available: true,
+      };
+      await renderPage();
+      const buttons = (await screen.findAllByRole('button', {
+        name: 'Перепривязать',
+      })) as HTMLButtonElement[];
+      expect(buttons).toHaveLength(2);
+      fireEvent.click(buttons[0]);
+
+      await waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
+      fireEvent.click(buttons[1]);
+      expect(calls.rebind).toEqual([2]);
+      release();
+      await waitFor(() => expect(buttons.every((b) => !b.disabled)).toBe(true));
     });
 
     it('отказ бэкенда показан переведённым текстом', async () => {
