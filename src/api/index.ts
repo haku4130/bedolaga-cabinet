@@ -16,6 +16,7 @@ export { adminChannelsApi } from './adminChannels';
 export { adminBroadcastsApi } from './adminBroadcasts';
 export { adminEmailTemplatesApi } from './adminEmailTemplates';
 export { adminGraceAccessApi } from './adminGraceAccess';
+export { adminPrivateClientsApi } from './adminPrivateClients';
 export { adminPaymentMethodsApi } from './adminPaymentMethods';
 export { adminPaymentsApi } from './adminPayments';
 export { adminRemnawaveApi } from './adminRemnawave';
