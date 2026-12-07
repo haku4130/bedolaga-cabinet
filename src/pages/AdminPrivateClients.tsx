@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { adminPrivateClientsApi, type PrivateClientLink } from '@/api/adminPrivateClients';
 import { AdminBackButton } from '@/components/admin';
 import { ActivityLine, PaymentBadge } from '@/components/admin/privateClients/StatusBadges';
 import { formatRub } from '@/components/admin/privateClients/format';
+import { privateClientErrorMessage } from '@/components/admin/privateClients/errors';
 import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { useNotify } from '@/platform';
 import { getApiErrorMessage } from '@/utils/api-error';
 
 const DETAIL = '/admin/private-clients';
@@ -22,6 +24,8 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
 
 export default function AdminPrivateClients() {
   const { t } = useTranslation();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
   const [archived, setArchived] = useState(false);
 
   const { data, isLoading, error } = useQuery({
@@ -36,6 +40,18 @@ export default function AdminPrivateClients() {
     queryFn: () => adminPrivateClientsApi.candidates(),
     enabled: canEdit,
   });
+
+  const rebindMutation = useMutation({
+    mutationFn: (linkId: number) => adminPrivateClientsApi.rebind(linkId),
+    onSuccess: (saved, linkId) => {
+      queryClient.setQueryData(['admin-private-client', linkId], saved);
+      queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-private-client', linkId] });
+      notify.success(t('admin.privateClients.rebind.done'));
+    },
+    onError: (err) => notify.error(privateClientErrorMessage(err, t)),
+  });
+  const recreated = canEdit ? (candidates?.recreated ?? []) : [];
 
   const perMonth = (kopeks: number) =>
     t('admin.privateClients.totals.perMonth', { value: formatRub(kopeks) });
@@ -117,6 +133,42 @@ export default function AdminPrivateClients() {
               tone={data.totals.attention_count > 0 ? 'text-warning-400' : undefined}
             />
           </div>
+
+          {recreated.length > 0 && (
+            <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-3">
+              <div className="text-sm font-medium text-warning-400">
+                {t('admin.privateClients.rebind.title')}
+              </div>
+              <ul className="mt-2 space-y-1">
+                {recreated.map((entry) => (
+                  <li
+                    key={entry.link_id}
+                    className="flex items-center justify-between gap-3 text-sm text-dark-200"
+                  >
+                    <span className="min-w-0 truncate font-mono">{entry.username}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Link
+                        to={`${DETAIL}/${entry.link_id}`}
+                        className="text-xs text-dark-300 underline"
+                      >
+                        {t('admin.privateClients.rebind.open')}
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={
+                          rebindMutation.isPending && rebindMutation.variables === entry.link_id
+                        }
+                        onClick={() => rebindMutation.mutate(entry.link_id)}
+                      >
+                        {t('admin.privateClients.rebind.action')}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {canEdit && candidates && candidates.items.length > 0 && (
             <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-3">

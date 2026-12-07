@@ -5465,7 +5465,16 @@
         "invalidPeriod": "周期为整数月，至少 1",
         "priceRequired": "请填写每期金额"
       },
-      "perPeriod": "{{value}} / {{n}} 个月"
+      "perPeriod": "{{value}} / {{n}} 个月",
+      "rebind": {
+        "title": "在面板中已重新创建",
+        "action": "重新绑定",
+        "actionCard": "重新绑定到面板",
+        "hint": "如果面板用户以相同的名称被重新创建",
+        "done": "链接已重新绑定",
+        "unchanged": "面板用户未变，暂无活动数据",
+        "open": "打开卡片"
+      }
     }
   },
   "adminUpdates": {

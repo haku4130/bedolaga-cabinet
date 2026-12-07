@@ -73,6 +73,11 @@ describe('adminPrivateClientsApi', () => {
     expect(http.get).toHaveBeenNthCalledWith(2, `${BASE}/referrers`);
   });
 
+  it('rebind — POST без тела на /cabinet-путь', async () => {
+    await api.rebind(5);
+    expect(http.post).toHaveBeenCalledWith(`${BASE}/5/rebind`);
+  });
+
   it('возвращает тело ответа', async () => {
     expect(await api.get(1)).toEqual({ ok: true });
   });

@@ -49,6 +49,12 @@ vi.mock('@/platform', async (importOriginal) => {
       error: (message: string) => {
         notifications.push({ type: 'error', message });
       },
+      success: (message: string) => {
+        notifications.push({ type: 'success', message });
+      },
+      info: (message: string) => {
+        notifications.push({ type: 'info', message });
+      },
     }),
     useDestructiveConfirm: () => async (message: string) => {
       confirmations.push(message);
@@ -132,6 +138,7 @@ const calls = {
   deletePayment: [] as number[],
   archive: 0,
   unarchive: 0,
+  rebind: 0,
   get: 0,
 };
 
@@ -157,6 +164,7 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
         write(() => calls.deletePayment.push(paymentId)),
       archive: () => write(() => (calls.archive += 1)),
       unarchive: () => write(() => (calls.unarchive += 1)),
+      rebind: () => write(() => (calls.rebind += 1)),
     },
   };
 });
@@ -187,6 +195,7 @@ afterEach(() => {
   calls.deletePayment = [];
   calls.archive = 0;
   calls.unarchive = 0;
+  calls.rebind = 0;
   calls.get = 0;
   notifications.length = 0;
   confirmations.length = 0;
@@ -521,6 +530,80 @@ describe('карточка частного клиента', () => {
     expect(notifications[0]).toMatchObject({
       type: 'error',
       message: 'Удалить можно только последнюю оплату',
+    });
+  });
+
+  describe('перепривязка к панели', () => {
+    const REBIND = 'Перепривязать к панели';
+
+    it('владелец без данных активности видит кнопку и подсказку', async () => {
+      state.detail = ownerDetail({ activity: null });
+      await renderPage();
+
+      expect(screen.getByRole('button', { name: REBIND })).toBeTruthy();
+      expect(
+        screen.getByText('Если пользователя панели пересоздали под тем же именем'),
+      ).toBeTruthy();
+    });
+
+    it('с данными активности кнопки нет', async () => {
+      await renderPage();
+
+      expect(screen.queryByRole('button', { name: REBIND })).toBeNull();
+    });
+
+    it('приводящий кнопки не видит, даже без данных активности', async () => {
+      state.detail = referrerDetail({ activity: null });
+      await renderPage();
+
+      expect(screen.getByText('нет данных активности')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: REBIND })).toBeNull();
+      expect(
+        screen.queryByText('Если пользователя панели пересоздали под тем же именем'),
+      ).toBeNull();
+    });
+
+    it('клик перепривязывает, карточка берёт ответ без перезапроса', async () => {
+      state.detail = ownerDetail({ activity: null });
+      state.writeResult = ownerDetail();
+      const invalidate = await renderPage();
+      state.freezeRefetch = true;
+      fireEvent.click(screen.getByRole('button', { name: REBIND }));
+
+      await waitFor(() => expect(calls.rebind).toBe(1));
+      await waitFor(() => expect(screen.queryByRole('button', { name: REBIND })).toBeNull());
+      expect(screen.queryByText('нет данных активности')).toBeNull();
+      expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]);
+      const keys = invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+      expect(keys).toContain(JSON.stringify(['admin-private-clients']));
+    });
+
+    it('если активности всё ещё нет, сообщение нейтральное', async () => {
+      state.detail = ownerDetail({ activity: null });
+      await renderPage();
+      fireEvent.click(screen.getByRole('button', { name: REBIND }));
+
+      await waitFor(() =>
+        expect(notifications).toEqual([
+          { type: 'info', message: 'Пользователь панели тот же, данных активности пока нет' },
+        ]),
+      );
+    });
+
+    it('отказ бэкенда показан переведённым текстом', async () => {
+      state.detail = ownerDetail({ activity: null });
+      state.failWith = Object.assign(new Error('x'), {
+        isAxiosError: true,
+        response: { status: 422, data: { detail: 'panel_user_not_found' } },
+      });
+      await renderPage();
+      fireEvent.click(screen.getByRole('button', { name: REBIND }));
+
+      await waitFor(() => expect(notifications).toHaveLength(1));
+      expect(notifications[0]).toEqual({
+        type: 'error',
+        message: resolveRu('admin.privateClients.errors.panel_user_not_found'),
+      });
     });
   });
 });

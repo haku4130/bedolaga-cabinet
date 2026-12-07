@@ -109,18 +109,41 @@ const referrerList = (): PrivateClientList => ({
   can_edit: false,
 });
 
-const state: {
-  list: PrivateClientList;
-  candidates: { items: { panel_user_id: number; username: string }[]; panel_available: boolean };
-} = {
+type Candidates = {
+  items: { panel_user_id: number; username: string }[];
+  recreated?: { link_id: number; panel_user_id: number; username: string }[];
+  panel_available: boolean;
+};
+
+const state: { list: PrivateClientList; candidates: Candidates } = {
   list: ownerList(),
   candidates: { items: [], panel_available: true },
 };
-const calls = { candidates: 0, archived: [] as boolean[] };
-const control: { hold: Promise<void> | null; failArchived: boolean } = {
+const calls = { candidates: 0, archived: [] as boolean[], rebind: [] as number[] };
+const control: {
+  hold: Promise<void> | null;
+  failArchived: boolean;
+  rebindFail: unknown;
+  rebindHold: Promise<void> | null;
+} = {
   hold: null,
   failArchived: false,
+  rebindFail: null,
+  rebindHold: null,
 };
+const notifications: { type: string; message: string }[] = [];
+
+vi.mock('@/platform', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/platform')>();
+  return {
+    ...original,
+    useNotify: () => ({
+      success: (message: string) => notifications.push({ type: 'success', message }),
+      info: (message: string) => notifications.push({ type: 'info', message }),
+      error: (message: string) => notifications.push({ type: 'error', message }),
+    }),
+  };
+});
 
 vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
@@ -135,6 +158,11 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
       candidates: () => {
         calls.candidates += 1;
         return Promise.resolve(state.candidates);
+      },
+      rebind: (id: number) => {
+        calls.rebind.push(id);
+        if (control.rebindFail) return Promise.reject(control.rebindFail);
+        return (control.rebindHold ?? Promise.resolve()).then(() => ({ id }));
       },
     },
   };
@@ -163,6 +191,10 @@ afterEach(() => {
   calls.archived = [];
   control.hold = null;
   control.failArchived = false;
+  control.rebindFail = null;
+  control.rebindHold = null;
+  calls.rebind = [];
+  notifications.length = 0;
 });
 
 function LocationProbe() {
@@ -322,5 +354,119 @@ describe('список частных клиентов', () => {
 
     fireEvent.click(screen.getAllByRole('link', { name: /Иван/ })[0]);
     expect(screen.getByTestId('location').textContent).toBe('/admin/private-clients/1');
+  });
+
+  describe('пересозданные в панели', () => {
+    const recreated = [{ link_id: 2, panel_user_id: 190, username: 'sg1_personal_a' }];
+
+    it('владелец видит отдельный блок со ссылкой на карточку и кнопкой', async () => {
+      state.candidates = {
+        items: [{ panel_user_id: 181, username: 'uk1_personal_b' }],
+        recreated,
+        panel_available: true,
+      };
+      await renderPage();
+
+      expect(await screen.findByText('Пересозданы в панели')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Открыть карточку' }).getAttribute('href')).toBe(
+        '/admin/private-clients/2',
+      );
+      expect(screen.getByRole('button', { name: 'Перепривязать' })).toBeTruthy();
+      expect(screen.getByText('Не заведены в учёт')).toBeTruthy();
+      expect(screen.getByText('uk1_personal_b')).toBeTruthy();
+      expect(screen.getAllByText('sg1_personal_a').length).toBeGreaterThan(0);
+    });
+
+    it('в блоке «Не заведены в учёт» только items, без пересозданных', async () => {
+      state.candidates = {
+        items: [{ panel_user_id: 181, username: 'uk1_personal_b' }],
+        recreated,
+        panel_available: true,
+      };
+      await renderPage();
+      await screen.findByText('Пересозданы в панели');
+
+      expect(screen.getAllByRole('link', { name: 'Добавить' })).toHaveLength(1);
+    });
+
+    it('без пересозданных блока нет, ответ без поля recreated не ломает страницу', async () => {
+      state.candidates = {
+        items: [{ panel_user_id: 181, username: 'uk1_personal_b' }],
+        panel_available: true,
+      };
+      await renderPage();
+      await screen.findByText('Не заведены в учёт');
+      expect(screen.queryByText('Пересозданы в панели')).toBeNull();
+
+      cleanup();
+      state.candidates = { items: [], recreated: [], panel_available: true };
+      await renderPage();
+      await waitFor(() => expect(calls.candidates).toBe(2));
+      expect(screen.queryByText('Пересозданы в панели')).toBeNull();
+    });
+
+    it('клик перепривязывает по id ссылки и сообщает об успехе', async () => {
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
+
+      await waitFor(() => expect(calls.rebind).toEqual([2]));
+      await waitFor(() =>
+        expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]),
+      );
+    });
+
+    it('после успеха обновляются список и карточка ссылки', async () => {
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+      const refetch = calls.candidates;
+      fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
+
+      await waitFor(() => expect(calls.candidates).toBeGreaterThan(refetch));
+    });
+
+    it('кнопка заблокирована, пока запрос идёт', async () => {
+      let release: () => void = () => {};
+      control.rebindHold = new Promise((resolve) => {
+        release = resolve;
+      });
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+      const button = (await screen.findByRole('button', {
+        name: 'Перепривязать',
+      })) as HTMLButtonElement;
+      fireEvent.click(button);
+
+      await waitFor(() => expect(button.disabled).toBe(true));
+      fireEvent.click(button);
+      expect(calls.rebind).toEqual([2]);
+      release();
+      await waitFor(() => expect(button.disabled).toBe(false));
+    });
+
+    it('отказ бэкенда показан переведённым текстом', async () => {
+      control.rebindFail = Object.assign(new Error('x'), {
+        isAxiosError: true,
+        response: { status: 409, data: { detail: 'link_exists' } },
+      });
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
+
+      await waitFor(() => expect(notifications).toHaveLength(1));
+      expect(notifications[0].type).toBe('error');
+      expect(notifications[0].message).toBe(resolveRu('admin.privateClients.errors.link_exists'));
+    });
+
+    it('приводящий блока не видит и кандидатов не запрашивает', async () => {
+      state.list = referrerList();
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+
+      await screen.findAllByText('просрочено 3 дн.');
+      expect(screen.queryByText('Пересозданы в панели')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Перепривязать' })).toBeNull();
+      expect(calls.candidates).toBe(0);
+    });
   });
 });

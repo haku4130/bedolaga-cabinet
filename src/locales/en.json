@@ -5779,7 +5779,16 @@
         "invalidPeriod": "Period is a whole number of months, at least 1",
         "priceRequired": "Enter the price for the period"
       },
-      "perPeriod": "{{value}} / {{n}} mo."
+      "perPeriod": "{{value}} / {{n}} mo.",
+      "rebind": {
+        "title": "Re-created in the panel",
+        "action": "Rebind",
+        "actionCard": "Rebind to panel",
+        "hint": "If the panel user was re-created under the same name",
+        "done": "Link rebound",
+        "unchanged": "The panel user is the same, no activity data yet",
+        "open": "Open card"
+      }
     }
   },
   "adminUpdates": {

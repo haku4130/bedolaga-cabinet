@@ -75,6 +75,16 @@ export default function AdminPrivateClientDetail() {
     onError,
   });
 
+  const rebindMutation = useMutation({
+    mutationFn: () => adminPrivateClientsApi.rebind(linkId),
+    onSuccess: (saved) => {
+      refresh(saved);
+      if (saved.activity === null) notify.info(t('admin.privateClients.rebind.unchanged'));
+      else notify.success(t('admin.privateClients.rebind.done'));
+    },
+    onError,
+  });
+
   const handleDelete = async (paymentId: number) => {
     const ok = await confirm(
       t('admin.privateClients.detail.deleteConfirm'),
@@ -116,7 +126,20 @@ export default function AdminPrivateClientDetail() {
               <span className="badge badge-neutral">{t('admin.privateClients.archivedBadge')}</span>
             )}
             <ActivityLine link={data} />
+            {canEdit && data.activity === null && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={rebindMutation.isPending}
+                onClick={() => rebindMutation.mutate()}
+              >
+                {t('admin.privateClients.rebind.actionCard')}
+              </button>
+            )}
           </div>
+          {canEdit && data.activity === null && (
+            <p className="-mt-2 text-xs text-dark-400">{t('admin.privateClients.rebind.hint')}</p>
+          )}
 
           {canEdit && (
             <div className="flex flex-wrap gap-2">

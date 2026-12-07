@@ -153,8 +153,14 @@ export const adminPrivateClientsApi = {
     return response.data;
   },
 
+  rebind: async (id: number): Promise<PrivateClientDetail> => {
+    const response = await apiClient.post<PrivateClientDetail>(`${BASE}/${id}/rebind`);
+    return response.data;
+  },
+
   candidates: async (): Promise<{
     items: { panel_user_id: number; username: string }[];
+    recreated: { link_id: number; panel_user_id: number; username: string }[];
     panel_available: boolean;
   }> => {
     const response = await apiClient.get(`${BASE}/candidates`);
