@@ -20,7 +20,7 @@ const calendarDate = (value: string) => formatShortDate(parseCalendarDate(value)
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2 rounded-xl bg-dark-800/30 p-3">
+    <section className="min-w-0 space-y-2 rounded-xl bg-dark-800/30 p-3">
       <h2 className="text-sm font-semibold text-dark-200">{title}</h2>
       {children}
     </section>
@@ -30,7 +30,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-      <span className="text-dark-400">{label}</span>
+      <span className="min-w-0 break-words text-dark-400">{label}</span>
       <span className="min-w-0 break-words text-right text-dark-100">{value}</span>
     </div>
   );
