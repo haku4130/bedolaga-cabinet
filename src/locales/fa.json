@@ -5420,6 +5420,48 @@
         "devices": "{{n}} دستگاه",
         "traffic30": "{{value}} / ۳۰ روز",
         "total": "در مجموع {{value}}"
+      },
+      "detail": {
+        "recordPayment": "ثبت پرداخت",
+        "edit": "ویرایش",
+        "archive": "بایگانی",
+        "unarchive": "بازگرداندن از بایگانی",
+        "deletePayment": "حذف آخرین پرداخت",
+        "deleteConfirm": "آخرین پرداخت حذف شود؟ سررسید به تاریخ قبلی برمی‌گردد.",
+        "payments": "سابقه پرداخت",
+        "noPayments": "هنوز پرداختی نیست",
+        "devices": "دستگاه‌ها",
+        "noDevices": "دستگاهی نیست",
+        "deviceUpdatedHint": "آخرین درخواست اشتراک، نه اتصال",
+        "traffic": "ترافیک ۳۰ روز",
+        "cost": "هزینه",
+        "note": "یادداشت",
+        "people": "افراد و تماس",
+        "serverBlock": "سرور و IP",
+        "exitIp": "IP خروجی",
+        "referrer": "معرف",
+        "panelUser": "کاربر پنل",
+        "price": "قیمت",
+        "perPeriod": "{{value}} برای {{n}} ماه",
+        "loadError": "بارگذاری لینک ممکن نشد",
+        "paidTo": "پرداخت‌شده تا",
+        "previousPaidUntil": "قبلاً تا {{date}}",
+        "unknownDevice": "دستگاه"
+      },
+      "payment": {
+        "title": "پرداخت جدید",
+        "amount": "مبلغ، ₽",
+        "receivedOn": "تاریخ دریافت",
+        "paidUntil": "پرداخت‌شده تا",
+        "note": "توضیح"
+      },
+      "errors": {
+        "link_is_free": "لینک رایگان پرداخت ندارد",
+        "not_last_payment": "فقط آخرین پرداخت قابل حذف است",
+        "panel_unavailable": "پنل در دسترس نیست، بعداً تلاش کنید",
+        "panel_user_not_found": "کاربر در پنل پیدا نشد",
+        "link_exists": "برای این کاربر لینک از قبل وجود دارد",
+        "referrer_not_found": "معرف پیدا نشد"
       }
     }
   },

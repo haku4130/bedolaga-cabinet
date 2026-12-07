@@ -1,0 +1,359 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlatformProvider } from '@/platform/PlatformProvider';
+import type {
+  PrivateClientDetail,
+  PrivateClientPayment,
+  PrivateClientPaymentInput,
+} from '@/api/adminPrivateClients';
+
+/**
+ * One card serves the owner and a referrer. Owner-only parts (buttons, cost, note,
+ * payment deletion) follow `can_edit`, never the mere presence of a field, and a
+ * link the panel knows nothing about still opens.
+ */
+
+import ruLocale from '@/locales/ru.json';
+
+function resolveRu(key: string): string | undefined {
+  const value = key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], ruLocale);
+  return typeof value === 'string' ? value : undefined;
+}
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const template = resolveRu(key) ?? (options?.defaultValue as string) ?? key;
+      return template.replace(/{{(\w+)}}/g, (_m, name) => String(options?.[name] ?? ''));
+    },
+    i18n: { language: 'ru', changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children?: unknown }) => children ?? null,
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+const notifications: { type?: string; message?: string }[] = [];
+const confirmations: string[] = [];
+const confirmAnswer = { value: true };
+
+vi.mock('@/platform', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/platform')>();
+  return {
+    ...original,
+    useNotify: () => ({
+      error: (message: string) => {
+        notifications.push({ type: 'error', message });
+      },
+    }),
+    useDestructiveConfirm: () => async (message: string) => {
+      confirmations.push(message);
+      return confirmAnswer.value;
+    },
+  };
+});
+
+const pay = (id: number, isLast: boolean): PrivateClientPayment => ({
+  id,
+  amount_kopeks: 300_000,
+  received_on: '2026-11-07',
+  paid_until: '2026-12-07',
+  previous_paid_until: '2026-11-07',
+  note: null,
+  is_last: isLast,
+});
+
+const baseDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail => ({
+  id: 1,
+  people: [{ name: 'Иван', contact: '@ivan' }],
+  location: 'DE',
+  server: 'de3',
+  exit_ip: '1.2.3.4',
+  is_free: false,
+  price_kopeks: 300_000,
+  period_months: 1,
+  paid_until: '2026-12-04',
+  payment: { state: 'overdue', days_left: null, days_overdue: 3 },
+  activity: {
+    panel_status: 'ACTIVE',
+    online_at: '2026-12-01T10:00:00Z',
+    first_connected_at: '2026-10-01T10:00:00Z',
+    lifetime_bytes: 5 * 1024 ** 3,
+    bytes_7d: 1024 ** 3,
+    bytes_30d: 3 * 1024 ** 3,
+    devices_count: 1,
+  },
+  silent_days: null,
+  archived: false,
+  daily: [
+    { date: '2026-12-05', bytes: 1024 ** 3 },
+    { date: '2026-12-06', bytes: 2 * 1024 ** 3 },
+  ],
+  devices: [{ platform: 'iOS', model: 'iPhone 15', updated_at: '2026-12-06T10:00:00Z' }],
+  payments: [pay(1, true)],
+  can_edit: false,
+  ...overrides,
+});
+
+const ownerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail =>
+  baseDetail({
+    panel_user_id: 180,
+    panel_username: 'de3_personal',
+    referrer: { user_id: 7, name: 'Пётр' },
+    monthly_cost_kopeks: 50_000,
+    note: 'секретная заметка',
+    suggested_paid_until: '2027-01-07',
+    can_edit: true,
+    ...overrides,
+  });
+
+const referrerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail =>
+  baseDetail(overrides);
+
+const state: { detail: PrivateClientDetail; failWith: unknown } = {
+  detail: ownerDetail(),
+  failWith: null,
+};
+const calls = {
+  addPayment: [] as PrivateClientPaymentInput[],
+  deletePayment: [] as number[],
+  archive: 0,
+  unarchive: 0,
+  get: 0,
+};
+
+vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
+  const write = <T,>(record: () => T) => {
+    record();
+    return state.failWith ? Promise.reject(state.failWith) : Promise.resolve(state.detail);
+  };
+  return {
+    ...original,
+    adminPrivateClientsApi: {
+      get: () => {
+        calls.get += 1;
+        return Promise.resolve(state.detail);
+      },
+      addPayment: (_id: number, body: PrivateClientPaymentInput) =>
+        write(() => calls.addPayment.push(body)),
+      deletePayment: (_id: number, paymentId: number) =>
+        write(() => calls.deletePayment.push(paymentId)),
+      archive: () => write(() => (calls.archive += 1)),
+      unarchive: () => write(() => (calls.unarchive += 1)),
+    },
+  };
+});
+
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+(globalThis as Record<string, unknown>).__APP_VERSION__ ??= '0.0.0-test';
+
+afterEach(() => {
+  cleanup();
+  state.detail = ownerDetail();
+  state.failWith = null;
+  calls.addPayment = [];
+  calls.deletePayment = [];
+  calls.archive = 0;
+  calls.unarchive = 0;
+  calls.get = 0;
+  notifications.length = 0;
+  confirmations.length = 0;
+  confirmAnswer.value = true;
+});
+
+async function renderPage() {
+  const Page = (await import('./AdminPrivateClientDetail')).default;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  render(
+    <QueryClientProvider client={client}>
+      <PlatformProvider>
+        <MemoryRouter initialEntries={['/admin/private-clients/1']}>
+          <Routes>
+            <Route path="/admin/private-clients/:id" element={<Page />} />
+          </Routes>
+        </MemoryRouter>
+      </PlatformProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText('История оплат');
+  return invalidate;
+}
+
+describe('карточка частного клиента', () => {
+  it('владелец записывает оплату со значениями по умолчанию', async () => {
+    state.detail = ownerDetail({
+      price_kopeks: 300_000,
+      suggested_paid_until: '2027-01-07',
+      payments: [],
+    });
+    const invalidate = await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() => expect(calls.addPayment).toHaveLength(1));
+    expect(calls.addPayment[0]).toMatchObject({ amount_kopeks: 300_000, paid_until: '2027-01-07' });
+    expect(calls.addPayment[0].received_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await waitFor(() => {
+      const keys = invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+      expect(keys).toContain(JSON.stringify(['admin-private-clients']));
+      expect(keys).toContain(JSON.stringify(['admin-private-client', 1]));
+    });
+  });
+
+  it('неверная сумма блокирует отправку', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    fireEvent.change(screen.getByLabelText('Сумма, ₽'), { target: { value: 'abc' } });
+
+    const save = screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(calls.addPayment).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Сумма, ₽'), { target: { value: '1 500,5' } });
+    expect(save.disabled).toBe(false);
+  });
+
+  it('удалить можно только последнюю оплату, с подтверждением', async () => {
+    state.detail = ownerDetail({ payments: [pay(1, false), pay(2, true)] });
+    await renderPage();
+    const buttons = screen.getAllByRole('button', { name: 'Удалить последнюю оплату' });
+    expect(buttons).toHaveLength(1);
+
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(calls.deletePayment).toEqual([2]));
+    expect(confirmations).toHaveLength(1);
+  });
+
+  it('отказ в подтверждении ничего не удаляет', async () => {
+    confirmAnswer.value = false;
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить последнюю оплату' }));
+
+    await waitFor(() => expect(confirmations).toHaveLength(1));
+    expect(calls.deletePayment).toHaveLength(0);
+  });
+
+  it('без оплат и срока', async () => {
+    state.detail = ownerDetail({
+      paid_until: null,
+      payments: [],
+      payment: { state: 'unset', days_left: null, days_overdue: null },
+    });
+    await renderPage();
+
+    expect(screen.getByText('срок не задан')).toBeTruthy();
+    expect(screen.getByText('Оплат пока нет')).toBeTruthy();
+  });
+
+  it('приводящий видит историю, но не кнопки, расход и заметку', async () => {
+    state.detail = referrerDetail();
+    await renderPage();
+
+    expect(screen.getByText('История оплат')).toBeTruthy();
+    for (const name of ['Записать оплату', 'Изменить', 'В архив', 'Удалить последнюю оплату']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.queryByText('Расход')).toBeNull();
+    expect(screen.queryByText('Заметка')).toBeNull();
+  });
+
+  it('данные владельца не показываются при can_edit=false, даже если пришли', async () => {
+    state.detail = { ...ownerDetail(), can_edit: false };
+    await renderPage();
+
+    for (const name of ['Записать оплату', 'Изменить', 'В архив', 'Удалить последнюю оплату']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.queryByText('Расход')).toBeNull();
+    expect(screen.queryByText('Заметка')).toBeNull();
+    expect(screen.queryByText(/секретная заметка/)).toBeNull();
+    expect(screen.queryByText(/de3_personal/)).toBeNull();
+    expect(screen.queryByText(/Пётр/)).toBeNull();
+  });
+
+  it('владелец видит расход, заметку, ссылку «Изменить» и кнопку архива', async () => {
+    await renderPage();
+
+    expect(screen.getByText('Расход')).toBeTruthy();
+    expect(screen.getByText('Заметка')).toBeTruthy();
+    expect(screen.getByText('секретная заметка')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Изменить' }).getAttribute('href')).toBe(
+      '/admin/private-clients/1/edit',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'В архив' }));
+    await waitFor(() => expect(calls.archive).toBe(1));
+  });
+
+  it('архивную ссылку можно вернуть', async () => {
+    state.detail = ownerDetail({ archived: true });
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Вернуть из архива' }));
+
+    await waitFor(() => expect(calls.unarchive).toBe(1));
+    expect(screen.queryByRole('button', { name: 'В архив' })).toBeNull();
+  });
+
+  it('без данных панели карточка открывается', async () => {
+    state.detail = ownerDetail({ activity: null, daily: [], devices: [] });
+    await renderPage();
+
+    expect(screen.getByText('нет данных активности')).toBeTruthy();
+    expect(screen.queryByText('Трафик за 30 дней')).toBeNull();
+  });
+
+  it('график и подпись устройств при наличии данных', async () => {
+    await renderPage();
+
+    expect(screen.getByText('Трафик за 30 дней')).toBeTruthy();
+    expect(screen.getByText('Последний запрос подписки, а не соединение')).toBeTruthy();
+    expect(screen.getByText(/iPhone 15/)).toBeTruthy();
+  });
+
+  it('у бесплатной ссылки нет записи оплаты', async () => {
+    state.detail = ownerDetail({
+      is_free: true,
+      price_kopeks: 0,
+      payment: { state: 'free', days_left: null, days_overdue: null },
+    });
+    await renderPage();
+
+    expect(screen.queryByRole('button', { name: 'Записать оплату' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'В архив' })).toBeTruthy();
+  });
+
+  it('ошибка бэка с кодом показывается переводом', async () => {
+    state.failWith = Object.assign(new Error('x'), {
+      isAxiosError: true,
+      response: { status: 409, data: { detail: 'not_last_payment' } },
+    });
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить последнюю оплату' }));
+
+    await waitFor(() => expect(notifications).toHaveLength(1));
+    expect(notifications[0]).toMatchObject({
+      type: 'error',
+      message: 'Удалить можно только последнюю оплату',
+    });
+  });
+});

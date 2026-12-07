@@ -5703,6 +5703,48 @@
         "devices": "{{n}} dev.",
         "traffic30": "{{value}} / 30 d.",
         "total": "{{value}} total"
+      },
+      "detail": {
+        "recordPayment": "Record payment",
+        "edit": "Edit",
+        "archive": "Archive",
+        "unarchive": "Restore from archive",
+        "deletePayment": "Delete last payment",
+        "deleteConfirm": "Delete the last payment? The due date will go back to the previous one.",
+        "payments": "Payment history",
+        "noPayments": "No payments yet",
+        "devices": "Devices",
+        "noDevices": "No devices",
+        "deviceUpdatedHint": "Last subscription request, not a connection",
+        "traffic": "Traffic for 30 days",
+        "cost": "Cost",
+        "note": "Note",
+        "people": "People and contacts",
+        "serverBlock": "Server and IP",
+        "exitIp": "Exit IP",
+        "referrer": "Referrer",
+        "panelUser": "Panel user",
+        "price": "Price",
+        "perPeriod": "{{value}} for {{n}} mo.",
+        "loadError": "Could not load the link",
+        "paidTo": "Paid until",
+        "previousPaidUntil": "was until {{date}}",
+        "unknownDevice": "Device"
+      },
+      "payment": {
+        "title": "New payment",
+        "amount": "Amount, RUB",
+        "receivedOn": "Received on",
+        "paidUntil": "Paid until",
+        "note": "Comment"
+      },
+      "errors": {
+        "link_is_free": "A free link has no payments",
+        "not_last_payment": "Only the last payment can be deleted",
+        "panel_unavailable": "The panel is unavailable, try again later",
+        "panel_user_not_found": "User not found in the panel",
+        "link_exists": "A link for this user already exists",
+        "referrer_not_found": "Referrer not found"
       }
     }
   },

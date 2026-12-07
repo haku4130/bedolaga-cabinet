@@ -5389,6 +5389,48 @@
         "devices": "{{n}} 台设备",
         "traffic30": "{{value}} / 30 天",
         "total": "共 {{value}}"
+      },
+      "detail": {
+        "recordPayment": "记录付款",
+        "edit": "编辑",
+        "archive": "归档",
+        "unarchive": "从归档恢复",
+        "deletePayment": "删除最后一笔付款",
+        "deleteConfirm": "删除最后一笔付款？到期日将恢复为之前的日期。",
+        "payments": "付款记录",
+        "noPayments": "暂无付款",
+        "devices": "设备",
+        "noDevices": "没有设备",
+        "deviceUpdatedHint": "最近一次订阅请求，并非连接",
+        "traffic": "30天流量",
+        "cost": "成本",
+        "note": "备注",
+        "people": "人员和联系方式",
+        "serverBlock": "服务器和IP",
+        "exitIp": "出口IP",
+        "referrer": "推荐人",
+        "panelUser": "面板用户",
+        "price": "价格",
+        "perPeriod": "{{value}} / {{n}} 个月",
+        "loadError": "无法加载链接",
+        "paidTo": "已付至",
+        "previousPaidUntil": "原为 {{date}}",
+        "unknownDevice": "设备"
+      },
+      "payment": {
+        "title": "新付款",
+        "amount": "金额，₽",
+        "receivedOn": "收款日期",
+        "paidUntil": "已付至",
+        "note": "备注说明"
+      },
+      "errors": {
+        "link_is_free": "免费链接没有付款",
+        "not_last_payment": "只能删除最后一笔付款",
+        "panel_unavailable": "面板不可用，请稍后重试",
+        "panel_user_not_found": "面板中未找到该用户",
+        "link_exists": "该用户的链接已存在",
+        "referrer_not_found": "未找到推荐人"
       }
     }
   },

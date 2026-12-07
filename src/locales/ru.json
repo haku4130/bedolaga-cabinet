@@ -6272,6 +6272,48 @@
         "devices": "{{n}} устр.",
         "traffic30": "{{value}} / 30 дн.",
         "total": "{{value}} всего"
+      },
+      "detail": {
+        "recordPayment": "Записать оплату",
+        "edit": "Изменить",
+        "archive": "В архив",
+        "unarchive": "Вернуть из архива",
+        "deletePayment": "Удалить последнюю оплату",
+        "deleteConfirm": "Удалить последнюю оплату? Срок оплаты вернётся к прежнему.",
+        "payments": "История оплат",
+        "noPayments": "Оплат пока нет",
+        "devices": "Устройства",
+        "noDevices": "Устройств нет",
+        "deviceUpdatedHint": "Последний запрос подписки, а не соединение",
+        "traffic": "Трафик за 30 дней",
+        "cost": "Расход",
+        "note": "Заметка",
+        "people": "Люди и контакты",
+        "serverBlock": "Сервер и IP",
+        "exitIp": "IP выхода",
+        "referrer": "Приводящий",
+        "panelUser": "Пользователь в панели",
+        "price": "Цена",
+        "perPeriod": "{{value}} за {{n}} мес.",
+        "loadError": "Не удалось загрузить ссылку",
+        "paidTo": "Оплачено до",
+        "previousPaidUntil": "было до {{date}}",
+        "unknownDevice": "Устройство"
+      },
+      "payment": {
+        "title": "Новая оплата",
+        "amount": "Сумма, ₽",
+        "receivedOn": "Дата получения",
+        "paidUntil": "Оплачено до",
+        "note": "Комментарий"
+      },
+      "errors": {
+        "link_is_free": "У бесплатной ссылки не бывает оплат",
+        "not_last_payment": "Удалить можно только последнюю оплату",
+        "panel_unavailable": "Панель недоступна, попробуйте позже",
+        "panel_user_not_found": "Пользователь не найден в панели",
+        "link_exists": "Для этого пользователя ссылка уже заведена",
+        "referrer_not_found": "Приводящий не найден"
       }
     }
   },
