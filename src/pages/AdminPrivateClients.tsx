@@ -42,12 +42,15 @@ export default function AdminPrivateClients() {
   });
 
   const rebindMutation = useMutation({
-    mutationFn: (linkId: number) => adminPrivateClientsApi.rebind(linkId),
-    onSuccess: (saved, linkId) => {
+    mutationFn: ({ linkId }: { linkId: number; panelUserId: number }) =>
+      adminPrivateClientsApi.rebind(linkId),
+    onSuccess: (saved, { linkId, panelUserId }) => {
       queryClient.setQueryData(['admin-private-client', linkId], saved);
       queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
       queryClient.invalidateQueries({ queryKey: ['admin-private-client', linkId] });
-      notify.success(t('admin.privateClients.rebind.done'));
+      if (saved.panel_user_id === panelUserId)
+        notify.success(t('admin.privateClients.rebind.done'));
+      else notify.info(t('admin.privateClients.rebind.unchanged'));
     },
     onError: (err) => notify.error(privateClientErrorMessage(err, t)),
   });
@@ -157,7 +160,12 @@ export default function AdminPrivateClients() {
                         type="button"
                         className="btn-secondary"
                         disabled={rebindMutation.isPending}
-                        onClick={() => rebindMutation.mutate(entry.link_id)}
+                        onClick={() =>
+                          rebindMutation.mutate({
+                            linkId: entry.link_id,
+                            panelUserId: entry.panel_user_id,
+                          })
+                        }
                       >
                         {t('admin.privateClients.rebind.action')}
                       </button>

@@ -5786,7 +5786,7 @@
         "actionCard": "Rebind to panel",
         "hint": "If the panel user was re-created under the same name",
         "done": "Link rebound",
-        "unchanged": "The panel user is the same, no activity data yet",
+        "unchanged": "The panel user is the same, no rebind was needed",
         "open": "Open card"
       }
     }

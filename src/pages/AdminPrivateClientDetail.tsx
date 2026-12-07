@@ -76,10 +76,10 @@ export default function AdminPrivateClientDetail() {
   });
 
   const rebindMutation = useMutation({
-    mutationFn: () => adminPrivateClientsApi.rebind(linkId),
-    onSuccess: (saved) => {
+    mutationFn: (_before: number | undefined) => adminPrivateClientsApi.rebind(linkId),
+    onSuccess: (saved, before) => {
       refresh(saved);
-      if (saved.activity === null) notify.info(t('admin.privateClients.rebind.unchanged'));
+      if (saved.panel_user_id === before) notify.info(t('admin.privateClients.rebind.unchanged'));
       else notify.success(t('admin.privateClients.rebind.done'));
     },
     onError,
@@ -131,7 +131,7 @@ export default function AdminPrivateClientDetail() {
                 type="button"
                 className="btn-secondary"
                 disabled={rebindMutation.isPending}
-                onClick={() => rebindMutation.mutate()}
+                onClick={() => rebindMutation.mutate(data.panel_user_id)}
               >
                 {t('admin.privateClients.rebind.actionCard')}
               </button>

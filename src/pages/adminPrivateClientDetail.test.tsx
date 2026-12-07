@@ -565,7 +565,7 @@ describe('карточка частного клиента', () => {
 
     it('клик перепривязывает, карточка берёт ответ без перезапроса', async () => {
       state.detail = ownerDetail({ activity: null });
-      state.writeResult = ownerDetail();
+      state.writeResult = ownerDetail({ panel_user_id: 181 });
       const invalidate = await renderPage();
       state.freezeRefetch = true;
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
@@ -578,14 +578,26 @@ describe('карточка частного клиента', () => {
       expect(keys).toContain(JSON.stringify(['admin-private-clients']));
     });
 
-    it('если активности всё ещё нет, сообщение нейтральное', async () => {
+    it('новый идентификатор при activity=null — всё равно успех', async () => {
       state.detail = ownerDetail({ activity: null });
+      state.writeResult = ownerDetail({ activity: null, panel_user_id: 181 });
+      await renderPage();
+      fireEvent.click(screen.getByRole('button', { name: REBIND }));
+
+      await waitFor(() =>
+        expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]),
+      );
+    });
+
+    it('тот же идентификатор — нейтральное сообщение, даже если активность пришла', async () => {
+      state.detail = ownerDetail({ activity: null });
+      state.writeResult = ownerDetail();
       await renderPage();
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
 
       await waitFor(() =>
         expect(notifications).toEqual([
-          { type: 'info', message: 'Пользователь панели тот же, данных активности пока нет' },
+          { type: 'info', message: 'Пользователь панели тот же, перепривязка не понадобилась' },
         ]),
       );
     });

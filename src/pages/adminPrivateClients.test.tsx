@@ -125,11 +125,13 @@ const control: {
   failArchived: boolean;
   rebindFail: unknown;
   rebindHold: Promise<void> | null;
+  rebindResultId: number | null;
 } = {
   hold: null,
   failArchived: false,
   rebindFail: null,
   rebindHold: null,
+  rebindResultId: null,
 };
 const notifications: { type: string; message: string }[] = [];
 
@@ -162,7 +164,10 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
       rebind: (id: number) => {
         calls.rebind.push(id);
         if (control.rebindFail) return Promise.reject(control.rebindFail);
-        return (control.rebindHold ?? Promise.resolve()).then(() => ({ id }));
+        return (control.rebindHold ?? Promise.resolve()).then(() => ({
+          id,
+          panel_user_id: control.rebindResultId ?? 190,
+        }));
       },
     },
   };
@@ -193,6 +198,7 @@ afterEach(() => {
   control.failArchived = false;
   control.rebindFail = null;
   control.rebindHold = null;
+  control.rebindResultId = null;
   calls.rebind = [];
   notifications.length = 0;
 });
@@ -417,6 +423,22 @@ describe('список частных клиентов', () => {
       );
     });
 
+    it('ответ с другим идентификатором панели даёт нейтральное сообщение', async () => {
+      control.rebindResultId = 191;
+      state.candidates = { items: [], recreated, panel_available: true };
+      await renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
+
+      await waitFor(() =>
+        expect(notifications).toEqual([
+          {
+            type: 'info',
+            message: 'Пользователь панели тот же, перепривязка не понадобилась',
+          },
+        ]),
+      );
+    });
+
     it('после успеха обновляются список и карточка ссылки', async () => {
       state.candidates = { items: [], recreated, panel_available: true };
       const client = await renderPage();
@@ -424,7 +446,10 @@ describe('список частных клиентов', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
 
       await waitFor(() => expect(calls.candidates).toBeGreaterThan(refetch));
-      expect(client.getQueryData(['admin-private-client', 2])).toEqual({ id: 2 });
+      expect(client.getQueryData(['admin-private-client', 2])).toEqual({
+        id: 2,
+        panel_user_id: 190,
+      });
     });
 
     it('кнопка заблокирована, пока запрос идёт', async () => {
