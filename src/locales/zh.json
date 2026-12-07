@@ -1304,7 +1304,8 @@
       "news": "新闻",
       "infoPages": "信息页面",
       "legalPages": "系统页面",
-      "systemErrors": "系统错误"
+      "systemErrors": "系统错误",
+      "privateClients": "私人客户"
     },
     "panel": {
       "title": "管理面板",
@@ -5347,6 +5348,47 @@
         "retry": "重新发送",
         "retrySent": "错误已发送至管理员聊天",
         "retryFailed": "无法发送至管理员聊天"
+      }
+    },
+    "privateClients": {
+      "title": "私人客户",
+      "add": "添加客户",
+      "showArchived": "显示已归档",
+      "archivedBadge": "已归档",
+      "empty": "暂无链接",
+      "loadError": "无法加载列表",
+      "referrerNone": "—",
+      "totals": {
+        "links": "链接",
+        "income": "待收款",
+        "costs": "服务器",
+        "margin": "利润",
+        "attention": "需要关注",
+        "perMonth": "{{value}}/月"
+      },
+      "candidates": {
+        "title": "尚未登记",
+        "add": "添加"
+      },
+      "columns": {
+        "people": "人员与链接",
+        "server": "服务器",
+        "activity": "活动",
+        "payment": "付款"
+      },
+      "status": {
+        "free": "免费",
+        "paidUntil": "已付至 {{date}}",
+        "overdue": "逾期 {{n}} 天",
+        "unset": "未设置期限"
+      },
+      "activity": {
+        "none": "无活动数据",
+        "silent": "已沉默 {{n}} 天",
+        "never": "从未连接",
+        "devices": "{{n}} 台设备",
+        "traffic30": "{{value}} / 30 天",
+        "total": "共 {{value}}"
       }
     }
   },

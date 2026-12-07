@@ -1304,7 +1304,8 @@
       "news": "اخبار",
       "infoPages": "صفحات اطلاعات",
       "legalPages": "صفحات سیستمی",
-      "systemErrors": "خطاهای سیستم"
+      "systemErrors": "خطاهای سیستم",
+      "privateClients": "مشتریان خصوصی"
     },
     "panel": {
       "title": "پنل مدیریت",
@@ -5378,6 +5379,47 @@
         "retry": "ارسال دوباره",
         "retrySent": "خطا به چت مدیریت ارسال شد",
         "retryFailed": "ارسال به چت مدیریت ناموفق بود"
+      }
+    },
+    "privateClients": {
+      "title": "مشتریان خصوصی",
+      "add": "افزودن مشتری",
+      "showArchived": "نمایش بایگانی‌شده‌ها",
+      "archivedBadge": "بایگانی‌شده",
+      "empty": "هنوز هیچ لینکی وجود ندارد",
+      "loadError": "بارگذاری فهرست ناموفق بود",
+      "referrerNone": "—",
+      "totals": {
+        "links": "لینک‌ها",
+        "income": "قابل دریافت",
+        "costs": "سرورها",
+        "margin": "حاشیه سود",
+        "attention": "نیازمند توجه",
+        "perMonth": "{{value}}/ماه"
+      },
+      "candidates": {
+        "title": "هنوز ثبت نشده‌اند",
+        "add": "افزودن"
+      },
+      "columns": {
+        "people": "افراد و لینک",
+        "server": "سرور",
+        "activity": "فعالیت",
+        "payment": "پرداخت"
+      },
+      "status": {
+        "free": "رایگان",
+        "paidUntil": "پرداخت‌شده تا {{date}}",
+        "overdue": "{{n}} روز معوق",
+        "unset": "سررسید تعیین نشده"
+      },
+      "activity": {
+        "none": "داده‌ای از فعالیت نیست",
+        "silent": "{{n}} روز بی‌فعالیت",
+        "never": "هرگز متصل نشده",
+        "devices": "{{n}} دستگاه",
+        "traffic30": "{{value}} / ۳۰ روز",
+        "total": "در مجموع {{value}}"
       }
     }
   },

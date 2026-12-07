@@ -94,6 +94,7 @@ const AdminTickets = lazyWithRetry(() => import('./pages/AdminTickets'));
 const AdminTicketSettings = lazyWithRetry(() => import('./pages/AdminTicketSettings'));
 const AdminSettings = lazyWithRetry(() => import('./pages/AdminSettings'));
 const AdminGraceAccess = lazyWithRetry(() => import('./pages/AdminGraceAccess'));
+const AdminPrivateClients = lazyWithRetry(() => import('./pages/AdminPrivateClients'));
 const AdminApps = lazyWithRetry(() => import('./pages/AdminApps'));
 const AdminWheel = lazyWithRetry(() => import('./pages/AdminWheel'));
 const AdminTariffs = lazyWithRetry(() => import('./pages/AdminTariffs'));
@@ -739,6 +740,16 @@ function App() {
             <PermissionRoute permission="settings:read">
               <LazyPage>
                 <AdminGraceAccess />
+              </LazyPage>
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/admin/private-clients"
+          element={
+            <PermissionRoute permission="private_clients:read">
+              <LazyPage>
+                <AdminPrivateClients />
               </LazyPage>
             </PermissionRoute>
           }

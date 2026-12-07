@@ -1,0 +1,233 @@
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { adminPrivateClientsApi, type PrivateClientLink } from '@/api/adminPrivateClients';
+import { AdminBackButton } from '@/components/admin';
+import { ActivityLine, PaymentBadge } from '@/components/admin/privateClients/StatusBadges';
+import { formatRub } from '@/components/admin/privateClients/format';
+import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { getApiErrorMessage } from '@/utils/api-error';
+
+const DETAIL = '/admin/private-clients';
+
+function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-xl bg-dark-800/30 p-3">
+      <div className="text-xs text-dark-400">{label}</div>
+      <div className={`mt-1 text-lg font-semibold ${tone ?? 'text-dark-100'}`}>{value}</div>
+    </div>
+  );
+}
+
+export default function AdminPrivateClients() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [archived, setArchived] = useState(false);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['admin-private-clients', archived],
+    queryFn: () => adminPrivateClientsApi.list(archived),
+    placeholderData: keepPreviousData,
+  });
+
+  const canEdit = data?.can_edit === true;
+  const { data: candidates } = useQuery({
+    queryKey: ['admin-private-clients', 'candidates'],
+    queryFn: () => adminPrivateClientsApi.candidates(),
+    enabled: canEdit,
+  });
+
+  const perMonth = (kopeks: number) =>
+    t('admin.privateClients.totals.perMonth', { value: formatRub(kopeks) });
+  const peopleText = (link: PrivateClientLink) => link.people.map((p) => p.name).join(', ');
+  const ownerLine = (link: PrivateClientLink) =>
+    `${link.panel_username ?? ''} · ${link.referrer?.name ?? t('admin.privateClients.referrerNone')}`;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <AdminBackButton to="/admin" />
+          <h1 className="truncate text-xl font-bold text-dark-100">
+            {t('admin.privateClients.title')}
+          </h1>
+        </div>
+        {canEdit && (
+          <Link to={`${DETAIL}/create`} className="btn-primary shrink-0">
+            {t('admin.privateClients.add')}
+          </Link>
+        )}
+      </div>
+
+      {isLoading && (
+        <PageSkeleton variant="admin" leading={2} titleWidth="w-56" className="space-y-4">
+          <Skeleton variant="card" className="h-40" />
+        </PageSkeleton>
+      )}
+
+      {error && !data && (
+        <p className="text-sm text-error-400">
+          {getApiErrorMessage(error, t('admin.privateClients.loadError'))}
+        </p>
+      )}
+
+      {data && (
+        <>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-5">
+            <Tile
+              label={t('admin.privateClients.totals.links')}
+              value={String(data.totals.links_count)}
+            />
+            <Tile
+              label={t('admin.privateClients.totals.income')}
+              value={perMonth(data.totals.monthly_income_kopeks)}
+            />
+            {data.totals.monthly_cost_kopeks != null && (
+              <Tile
+                label={t('admin.privateClients.totals.costs')}
+                value={perMonth(data.totals.monthly_cost_kopeks)}
+              />
+            )}
+            {data.totals.margin_kopeks != null && (
+              <Tile
+                label={t('admin.privateClients.totals.margin')}
+                value={perMonth(data.totals.margin_kopeks)}
+                tone={data.totals.margin_kopeks < 0 ? 'text-error-400' : 'text-success-400'}
+              />
+            )}
+            <Tile
+              label={t('admin.privateClients.totals.attention')}
+              value={String(data.totals.attention_count)}
+              tone={data.totals.attention_count > 0 ? 'text-warning-400' : undefined}
+            />
+          </div>
+
+          {canEdit && candidates && candidates.items.length > 0 && (
+            <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-3">
+              <div className="text-sm font-medium text-warning-400">
+                {t('admin.privateClients.candidates.title')}
+              </div>
+              <ul className="mt-2 space-y-1">
+                {candidates.items.map((candidate) => (
+                  <li
+                    key={candidate.panel_user_id}
+                    className="flex items-center justify-between gap-3 text-sm text-dark-200"
+                  >
+                    <span className="min-w-0 truncate">{candidate.username}</span>
+                    <Link
+                      to={`${DETAIL}/create?username=${encodeURIComponent(candidate.username)}`}
+                      className="btn-secondary shrink-0"
+                    >
+                      {t('admin.privateClients.candidates.add')}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-sm text-dark-300">
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(event) => setArchived(event.target.checked)}
+            />
+            {t('admin.privateClients.showArchived')}
+          </label>
+
+          {data.items.length === 0 && (
+            <p className="text-sm text-dark-400">{t('admin.privateClients.empty')}</p>
+          )}
+
+          {data.items.length > 0 && (
+            <>
+              <ul className="space-y-2 md:hidden">
+                {data.items.map((link) => (
+                  <li key={link.id}>
+                    <Link
+                      to={`${DETAIL}/${link.id}`}
+                      className="block space-y-2 rounded-xl bg-dark-800/30 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-dark-100">
+                            {peopleText(link)}
+                          </div>
+                          {canEdit && (
+                            <div className="truncate text-xs text-dark-400">{ownerLine(link)}</div>
+                          )}
+                        </div>
+                        <div className="shrink-0">
+                          <PaymentBadge link={link} />
+                        </div>
+                      </div>
+                      <div className="text-xs text-dark-400">
+                        {link.location} · {link.server}
+                        {link.archived && ` · ${t('admin.privateClients.archivedBadge')}`}
+                      </div>
+                      <ActivityLine link={link} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="text-xs uppercase tracking-wide text-dark-400">
+                      <th className="pb-2 pr-3 font-medium">
+                        {t('admin.privateClients.columns.people')}
+                      </th>
+                      <th className="pb-2 pr-3 font-medium">
+                        {t('admin.privateClients.columns.server')}
+                      </th>
+                      <th className="pb-2 pr-3 font-medium">
+                        {t('admin.privateClients.columns.activity')}
+                      </th>
+                      <th className="pb-2 pr-3 font-medium">
+                        {t('admin.privateClients.columns.payment')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((link) => (
+                      <tr
+                        key={link.id}
+                        className="cursor-pointer border-t border-dark-700/40 align-top hover:bg-dark-800/30"
+                        onClick={() => navigate(`${DETAIL}/${link.id}`)}
+                      >
+                        <td className="py-2 pr-3">
+                          <Link to={`${DETAIL}/${link.id}`} className="text-dark-100">
+                            {peopleText(link)}
+                          </Link>
+                          {canEdit && (
+                            <div className="text-xs text-dark-400">{ownerLine(link)}</div>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-dark-300">
+                          {link.location} · {link.server}
+                          {link.archived && (
+                            <span className="badge badge-neutral ml-2">
+                              {t('admin.privateClients.archivedBadge')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <ActivityLine link={link} />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <PaymentBadge link={link} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

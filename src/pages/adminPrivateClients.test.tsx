@@ -1,0 +1,242 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlatformProvider } from '@/platform/PlatformProvider';
+import type {
+  PrivateClientActivity,
+  PrivateClientLink,
+  PrivateClientList,
+} from '@/api/adminPrivateClients';
+
+/**
+ * The list is read by two audiences from one endpoint: the owner and a referrer.
+ * What differs is decided by `can_edit` and by fields the backend leaves out, so
+ * these tests hold that the screen follows the response — no cost totals, panel
+ * names, candidates or buttons for the referrer, and no row lost for a link the
+ * panel has no data about.
+ */
+
+import ruLocale from '@/locales/ru.json';
+
+function resolveRu(key: string): string | undefined {
+  const value = key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], ruLocale);
+  return typeof value === 'string' ? value : undefined;
+}
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const template = resolveRu(key) ?? (options?.defaultValue as string) ?? key;
+      return template.replace(/{{(\w+)}}/g, (_m, name) => String(options?.[name] ?? ''));
+    },
+    i18n: { language: 'ru', changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children?: unknown }) => children ?? null,
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+const activity = (overrides: Partial<PrivateClientActivity> = {}): PrivateClientActivity => ({
+  panel_status: 'ACTIVE',
+  online_at: '2026-12-01T10:00:00Z',
+  first_connected_at: '2026-10-01T10:00:00Z',
+  lifetime_bytes: 5 * 1024 ** 3,
+  bytes_7d: 1024 ** 3,
+  bytes_30d: 3 * 1024 ** 3,
+  devices_count: 2,
+  ...overrides,
+});
+
+const link = (overrides: Partial<PrivateClientLink> = {}): PrivateClientLink => ({
+  id: 1,
+  people: [{ name: 'Иван', contact: '@ivan' }],
+  location: 'DE',
+  server: 'de3',
+  exit_ip: null,
+  is_free: false,
+  price_kopeks: 30000,
+  period_months: 1,
+  paid_until: '2026-12-04',
+  payment: { state: 'overdue', days_left: null, days_overdue: 3 },
+  activity: activity(),
+  silent_days: null,
+  archived: false,
+  ...overrides,
+});
+
+const ownerLinks = (first: Partial<PrivateClientLink> = {}): PrivateClientLink[] => [
+  link({
+    panel_user_id: 180,
+    panel_username: 'de3_personal',
+    referrer: { user_id: 7, name: 'Пётр' },
+    monthly_cost_kopeks: 50000,
+    ...first,
+  }),
+  link({
+    id: 2,
+    people: [{ name: 'Анна', contact: null }],
+    server: 'sg1',
+    is_free: true,
+    price_kopeks: 0,
+    paid_until: null,
+    payment: { state: 'free', days_left: null, days_overdue: null },
+    silent_days: 9,
+    panel_user_id: 182,
+    panel_username: 'sg1_personal_a',
+    referrer: null,
+    monthly_cost_kopeks: null,
+  }),
+];
+
+const ownerList = (first: Partial<PrivateClientLink> = {}): PrivateClientList => ({
+  items: ownerLinks(first),
+  totals: {
+    links_count: 2,
+    monthly_income_kopeks: 30000,
+    attention_count: 1,
+    monthly_cost_kopeks: 50000,
+    margin_kopeks: -20000,
+  },
+  can_edit: true,
+});
+
+const referrerList = (): PrivateClientList => ({
+  items: [link()],
+  totals: { links_count: 1, monthly_income_kopeks: 30000, attention_count: 1 },
+  can_edit: false,
+});
+
+const state: {
+  list: PrivateClientList;
+  candidates: { items: { panel_user_id: number; username: string }[]; panel_available: boolean };
+} = {
+  list: ownerList(),
+  candidates: { items: [], panel_available: true },
+};
+const calls = { candidates: 0, archived: [] as boolean[] };
+
+vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
+  return {
+    ...original,
+    adminPrivateClientsApi: {
+      list: (archived = false) => {
+        calls.archived.push(archived);
+        return Promise.resolve(state.list);
+      },
+      candidates: () => {
+        calls.candidates += 1;
+        return Promise.resolve(state.candidates);
+      },
+    },
+  };
+});
+
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+(globalThis as Record<string, unknown>).__APP_VERSION__ ??= '0.0.0-test';
+
+afterEach(() => {
+  cleanup();
+  state.list = ownerList();
+  state.candidates = { items: [], panel_available: true };
+  calls.candidates = 0;
+  calls.archived = [];
+});
+
+async function renderPage() {
+  const Page = (await import('./AdminPrivateClients')).default;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <PlatformProvider>
+        <MemoryRouter initialEntries={['/admin/private-clients']}>
+          <Page />
+        </MemoryRouter>
+      </PlatformProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Ссылок');
+}
+
+describe('список частных клиентов', () => {
+  it('владелец видит итоги с расходами, имя в панели, кандидатов и кнопку', async () => {
+    state.list = ownerList();
+    state.candidates = {
+      items: [{ panel_user_id: 181, username: 'uk1_personal_b' }],
+      panel_available: true,
+    };
+    await renderPage();
+
+    expect(await screen.findByText('Серверы')).toBeTruthy();
+    expect(screen.getAllByText(/de3_personal/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('просрочено 3 дн.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('бесплатно').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('молчит 9 дн.').length).toBeGreaterThan(0);
+    expect(await screen.findByText(/uk1_personal_b/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Добавить клиента' })).toBeTruthy();
+    const add = screen.getByRole('link', { name: 'Добавить' });
+    expect(add.getAttribute('href')).toBe('/admin/private-clients/create?username=uk1_personal_b');
+  });
+
+  it('приводящий не видит расходов, имени в панели, кандидатов и кнопок', async () => {
+    state.list = referrerList();
+    await renderPage();
+
+    expect(await screen.findAllByText('просрочено 3 дн.')).toBeTruthy();
+    expect(screen.queryByText('Серверы')).toBeNull();
+    expect(screen.queryByText('Не заведены в учёт')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Добавить клиента' })).toBeNull();
+    expect(screen.queryByText(/de3_personal/)).toBeNull();
+    expect(calls.candidates).toBe(0);
+  });
+
+  it('без данных панели строка остаётся', async () => {
+    state.list = ownerList({ activity: null });
+    await renderPage();
+
+    expect((await screen.findAllByText('нет данных активности')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Иван/).length).toBeGreaterThan(0);
+  });
+
+  it('пустой список', async () => {
+    state.list = {
+      items: [],
+      totals: { links_count: 0, monthly_income_kopeks: 0, attention_count: 0 },
+      can_edit: false,
+    };
+    await renderPage();
+
+    expect(await screen.findByText('Пока нет ни одной ссылки')).toBeTruthy();
+  });
+
+  it('переключатель архивных запрашивает archived=true', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByLabelText('Показать архивные'));
+
+    await waitFor(() => expect(calls.archived).toContain(true));
+  });
+
+  it('строка ведёт на карточку ссылки', async () => {
+    await renderPage();
+
+    const hrefs = (await screen.findAllByRole('link'))
+      .map((a) => a.getAttribute('href'))
+      .filter(Boolean);
+    expect(hrefs).toContain('/admin/private-clients/1');
+  });
+});

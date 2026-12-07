@@ -176,6 +176,12 @@ const sections: AdminSection[] = [
         to: '/admin/ban-system',
         permission: 'ban_system:read',
       },
+      {
+        name: 'admin.nav.privateClients',
+        icon: 'handshake',
+        to: '/admin/private-clients',
+        permission: 'private_clients:read',
+      },
     ],
   },
   {

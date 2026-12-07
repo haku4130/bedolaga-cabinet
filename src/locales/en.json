@@ -1442,7 +1442,8 @@
       "bulkActions": "Bulk Actions",
       "infoPages": "Info Pages",
       "legalPages": "System pages",
-      "systemErrors": "System errors"
+      "systemErrors": "System errors",
+      "privateClients": "Private clients"
     },
     "panel": {
       "title": "Admin Panel",
@@ -5661,6 +5662,47 @@
         "retry": "Retry delivery",
         "retrySent": "Error sent to the admin chat",
         "retryFailed": "Could not send to the admin chat"
+      }
+    },
+    "privateClients": {
+      "title": "Private clients",
+      "add": "Add client",
+      "showArchived": "Show archived",
+      "archivedBadge": "archived",
+      "empty": "No links yet",
+      "loadError": "Failed to load the list",
+      "referrerNone": "—",
+      "totals": {
+        "links": "Links",
+        "income": "To receive",
+        "costs": "Servers",
+        "margin": "Margin",
+        "attention": "Need attention",
+        "perMonth": "{{value}}/mo"
+      },
+      "candidates": {
+        "title": "Not tracked yet",
+        "add": "Add"
+      },
+      "columns": {
+        "people": "People and link",
+        "server": "Server",
+        "activity": "Activity",
+        "payment": "Payment"
+      },
+      "status": {
+        "free": "free",
+        "paidUntil": "paid until {{date}}",
+        "overdue": "overdue by {{n}} d.",
+        "unset": "no due date"
+      },
+      "activity": {
+        "none": "no activity data",
+        "silent": "silent for {{n}} d.",
+        "never": "never connected",
+        "devices": "{{n}} dev.",
+        "traffic30": "{{value}} / 30 d.",
+        "total": "{{value}} total"
       }
     }
   },
