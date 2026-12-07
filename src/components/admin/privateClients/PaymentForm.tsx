@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { adminPrivateClientsApi, type PrivateClientDetail } from '@/api/adminPrivateClients';
 import { DateField } from '@/components/DateField';
 import { useNotify } from '@/platform';
-import { kopeksToRubInput, rubToKopeks } from './format';
+import { kopeksToRubInput, moscowToday, rubToKopeks } from './format';
 import { privateClientErrorMessage } from './errors';
 
 interface PaymentFormProps {
@@ -12,19 +12,13 @@ interface PaymentFormProps {
   onDone: () => void;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const todayISO = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
-
 export function PaymentForm({ link, onDone }: PaymentFormProps) {
   const { t } = useTranslation();
   const notify = useNotify();
   const queryClient = useQueryClient();
 
   const [amount, setAmount] = useState(() => kopeksToRubInput(link.price_kopeks));
-  const [receivedOn, setReceivedOn] = useState(todayISO);
+  const [receivedOn, setReceivedOn] = useState(moscowToday);
   const [paidUntil, setPaidUntil] = useState(link.suggested_paid_until ?? '');
   const [note, setNote] = useState('');
 
@@ -39,7 +33,8 @@ export function PaymentForm({ link, onDone }: PaymentFormProps) {
         paid_until: paidUntil,
         note: note.trim() || null,
       }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['admin-private-client', link.id], saved);
       queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
       queryClient.invalidateQueries({ queryKey: ['admin-private-client', link.id] });
       onDone();

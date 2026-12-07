@@ -2,6 +2,11 @@ const rubFormat = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
+const rubExactFormat = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const moscowDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' });
 const gbFormat = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 1,
@@ -12,7 +17,12 @@ const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
 export function formatRub(kopeks: number): string {
-  return `${rubFormat.format(kopeks / 100)} ₽`;
+  const format = kopeks % 100 === 0 ? rubFormat : rubExactFormat;
+  return `${format.format(kopeks / 100)} ₽`;
+}
+
+export function moscowToday(): string {
+  return moscowDate.format(new Date());
 }
 
 export function formatBytes(bytes: number, units: { gb: string; mb: string }): string {

@@ -114,9 +114,18 @@ const ownerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClien
 const referrerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail =>
   baseDetail(overrides);
 
-const state: { detail: PrivateClientDetail; failWith: unknown } = {
+const state: {
+  detail: PrivateClientDetail;
+  failWith: unknown;
+  hold: Promise<void> | null;
+  writeResult: PrivateClientDetail | null;
+  freezeRefetch: boolean;
+} = {
   detail: ownerDetail(),
   failWith: null,
+  hold: null,
+  writeResult: null,
+  freezeRefetch: false,
 };
 const calls = {
   addPayment: [] as PrivateClientPaymentInput[],
@@ -130,14 +139,17 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
   const write = <T,>(record: () => T) => {
     record();
-    return state.failWith ? Promise.reject(state.failWith) : Promise.resolve(state.detail);
+    return state.failWith
+      ? Promise.reject(state.failWith)
+      : Promise.resolve(state.writeResult ?? state.detail);
   };
   return {
     ...original,
     adminPrivateClientsApi: {
       get: () => {
         calls.get += 1;
-        return Promise.resolve(state.detail);
+        if (state.freezeRefetch && calls.get > 1) return new Promise(() => {});
+        return state.hold ? state.hold.then(() => state.detail) : Promise.resolve(state.detail);
       },
       addPayment: (_id: number, body: PrivateClientPaymentInput) =>
         write(() => calls.addPayment.push(body)),
@@ -168,6 +180,9 @@ afterEach(() => {
   cleanup();
   state.detail = ownerDetail();
   state.failWith = null;
+  state.hold = null;
+  state.writeResult = null;
+  state.freezeRefetch = false;
   calls.addPayment = [];
   calls.deletePayment = [];
   calls.archive = 0;
@@ -178,7 +193,7 @@ afterEach(() => {
   confirmAnswer.value = true;
 });
 
-async function renderPage() {
+async function renderPage(waitForContent = true) {
   const Page = (await import('./AdminPrivateClientDetail')).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -193,7 +208,7 @@ async function renderPage() {
       </PlatformProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText('История оплат');
+  if (waitForContent) await screen.findByText('История оплат');
   return invalidate;
 }
 
@@ -278,9 +293,15 @@ describe('карточка частного клиента', () => {
   });
 
   it('данные владельца не показываются при can_edit=false, даже если пришли', async () => {
-    state.detail = { ...ownerDetail(), can_edit: false };
+    state.detail = {
+      ...ownerDetail(),
+      payments: [{ ...pay(1, true), note: 'заметка к оплате' }],
+      can_edit: false,
+    };
     await renderPage();
 
+    expect(screen.queryByText(/заметка к оплате/)).toBeNull();
+    expect(screen.queryByText(/было до/)).toBeNull();
     for (const name of ['Записать оплату', 'Изменить', 'В архив', 'Удалить последнюю оплату']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
       expect(screen.queryByRole('link', { name })).toBeNull();
@@ -340,6 +361,117 @@ describe('карточка частного клиента', () => {
 
     expect(screen.queryByRole('button', { name: 'Записать оплату' })).toBeNull();
     expect(screen.getByRole('button', { name: 'В архив' })).toBeTruthy();
+  });
+
+  it('владелец видит заметку к оплате и прежний срок', async () => {
+    state.detail = ownerDetail({ payments: [{ ...pay(1, true), note: 'заметка к оплате' }] });
+    await renderPage();
+
+    expect(screen.getByText('заметка к оплате')).toBeTruthy();
+    expect(screen.getByText(/было до/)).toBeTruthy();
+  });
+
+  it('последний онлайн показан, если известен', async () => {
+    const online = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    state.detail = ownerDetail({
+      activity: { ...baseDetail().activity!, online_at: online },
+    });
+    await renderPage();
+
+    expect(screen.getByText(/онлайн 3 ч/)).toBeTruthy();
+  });
+
+  it('без онлайна строки «онлайн» нет', async () => {
+    state.detail = ownerDetail({
+      activity: { ...baseDetail().activity!, online_at: null, first_connected_at: null },
+    });
+    await renderPage();
+
+    expect(screen.queryByText(/онлайн/)).toBeNull();
+    expect(screen.getByText('не подключался')).toBeTruthy();
+  });
+
+  it.each([
+    ['DISABLED', 'отключён в панели'],
+    ['EXPIRED', 'истёк в панели'],
+    ['LIMITED', 'лимит в панели'],
+    ['SOMETHING_NEW', 'SOMETHING_NEW'],
+  ])('статус панели %s — бейдж «%s»', async (status, text) => {
+    state.detail = ownerDetail({
+      activity: { ...baseDetail().activity!, panel_status: status },
+    });
+    await renderPage();
+
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('активный статус панели бейджа не даёт', async () => {
+    await renderPage();
+
+    expect(screen.queryByText('ACTIVE')).toBeNull();
+    expect(screen.queryByText(/(отключён|истёк|лимит) в панели/)).toBeNull();
+  });
+
+  it('архивную платную ссылку можно оплатить', async () => {
+    state.detail = ownerDetail({ archived: true });
+    await renderPage();
+
+    expect(screen.getByRole('button', { name: 'Записать оплату' })).toBeTruthy();
+  });
+
+  it('архивирование закрывает открытую форму оплаты', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    expect(screen.getByText('Новая оплата')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'В архив' }));
+    await waitFor(() => expect(calls.archive).toBe(1));
+    await waitFor(() => expect(screen.queryByText('Новая оплата')).toBeNull());
+  });
+
+  it('без данных панели блок устройств скрыт', async () => {
+    state.detail = ownerDetail({ activity: null, daily: [], devices: [] });
+    await renderPage();
+
+    expect(screen.queryByText('Устройства')).toBeNull();
+    expect(screen.queryByText('Устройств нет')).toBeNull();
+  });
+
+  it('с данными панели и пустым списком — «Устройств нет»', async () => {
+    state.detail = ownerDetail({ devices: [] });
+    await renderPage();
+
+    expect(screen.getByText('Устройств нет')).toBeTruthy();
+  });
+
+  it('пока карточка грузится, нет шапки страницы, только скелетон', async () => {
+    let release: () => void = () => {};
+    state.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    await renderPage(false);
+
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByText('Частные клиенты')).toBeNull();
+    release();
+    await screen.findByText('История оплат');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Иван');
+  });
+
+  it('вторая оплата берёт срок из ответа первой, не дожидаясь перезапроса', async () => {
+    state.freezeRefetch = true;
+    state.writeResult = ownerDetail({ suggested_paid_until: '2027-02-07', payments: [] });
+    await renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(calls.addPayment).toHaveLength(1));
+    expect(calls.addPayment[0].paid_until).toBe('2027-01-07');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Записать оплату' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(calls.addPayment).toHaveLength(2));
+    expect(calls.addPayment[1].paid_until).toBe('2027-02-07');
   });
 
   it('ошибка бэка с кодом показывается переводом', async () => {

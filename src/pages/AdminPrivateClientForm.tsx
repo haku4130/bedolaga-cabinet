@@ -69,8 +69,9 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   );
 
   const { data: candidates } = useQuery({
-    queryKey: ['admin-private-client-candidates'],
+    queryKey: ['admin-private-clients', 'candidates'],
     queryFn: adminPrivateClientsApi.candidates,
+    enabled: !isEdit,
   });
   const { data: referrers } = useQuery({
     queryKey: ['admin-private-client-referrers'],
@@ -80,6 +81,9 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const priceKopeks = isFree ? 0 : rubToKopeks(price);
   const costKopeks = cost.trim() === '' ? null : rubToKopeks(cost);
   const periodMonths = /^\d+$/.test(period.trim()) ? Number(period) : 0;
+  const priceInvalid = !isFree && price.trim() !== '' && priceKopeks === null;
+  const costInvalid = cost.trim() !== '' && costKopeks === null;
+  const periodInvalid = periodMonths < 1;
   const peopleValid =
     people.some((p) => p.name.trim() !== '') &&
     people.every((p) => p.name.trim() !== '' || p.contact.trim() === '');
@@ -94,8 +98,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
 
   const mutation = useMutation({
     mutationFn: () => {
-      const body: PrivateClientLinkInput = {
-        panel_username: panelUsername.trim(),
+      const body: Omit<PrivateClientLinkInput, 'panel_username'> = {
         location: location.trim(),
         server: server.trim(),
         exit_ip: orNull(exitIp),
@@ -110,11 +113,18 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
           .filter((p) => p.name.trim() !== '')
           .map((p) => ({ name: p.name.trim(), contact: orNull(p.contact) })),
       };
-      return isEdit
-        ? adminPrivateClientsApi.update(linkId, body)
-        : adminPrivateClientsApi.create(body);
+      const username = panelUsername.trim();
+      // бэк резолвит пользователя панели при смене имени и отвечает 503, если панель лежит
+      if (isEdit) {
+        return adminPrivateClientsApi.update(
+          linkId,
+          username === initial?.panel_username ? body : { ...body, panel_username: username },
+        );
+      }
+      return adminPrivateClientsApi.create({ ...body, panel_username: username });
     },
     onSuccess: (saved) => {
+      queryClient.setQueryData(['admin-private-client', saved.id], saved);
       queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
       queryClient.invalidateQueries({ queryKey: ['admin-private-client', saved.id] });
       navigate(`${LIST}/${saved.id}`);
@@ -234,12 +244,15 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
               </label>
               <input
                 id="pc-price"
-                className="input"
+                className={priceInvalid ? 'input input-error' : 'input'}
                 inputMode="decimal"
                 value={price}
-                aria-invalid={priceKopeks === null || undefined}
+                aria-invalid={priceInvalid || undefined}
                 onChange={(event) => setPrice(event.target.value)}
               />
+              {priceInvalid && (
+                <p className="mt-1 text-xs text-error-400">{label('invalidAmount')}</p>
+              )}
             </div>
             <div>
               <label htmlFor="pc-period" className="label">
@@ -247,15 +260,29 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
               </label>
               <input
                 id="pc-period"
-                className="input"
+                className={periodInvalid ? 'input input-error' : 'input'}
                 inputMode="numeric"
                 value={period}
-                aria-invalid={periodMonths < 1 || undefined}
+                aria-invalid={periodInvalid || undefined}
                 onChange={(event) => setPeriod(event.target.value)}
               />
+              {periodInvalid && (
+                <p className="mt-1 text-xs text-error-400">{label('invalidPeriod')}</p>
+              )}
             </div>
             <div>
-              <span className="label">{label('paidUntil')}</span>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="label">{label('paidUntil')}</span>
+                {paidUntil !== '' && (
+                  <button
+                    type="button"
+                    className="text-xs text-dark-400 transition-colors hover:text-dark-200"
+                    onClick={() => setPaidUntil('')}
+                  >
+                    {label('resetDate')}
+                  </button>
+                )}
+              </div>
               <DateField value={paidUntil} onChange={setPaidUntil} />
             </div>
           </div>
@@ -267,12 +294,13 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
           </label>
           <input
             id="pc-cost"
-            className="input"
+            className={costInvalid ? 'input input-error' : 'input'}
             inputMode="decimal"
             value={cost}
-            aria-invalid={(cost.trim() !== '' && costKopeks === null) || undefined}
+            aria-invalid={costInvalid || undefined}
             onChange={(event) => setCost(event.target.value)}
           />
+          {costInvalid && <p className="mt-1 text-xs text-error-400">{label('invalidAmount')}</p>}
         </div>
 
         <div>
@@ -289,34 +317,45 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
 
         <fieldset className="space-y-2">
           <legend className="label">{label('people')}</legend>
-          {people.map((person) => (
-            <div key={person.key} className="flex items-center gap-2">
-              <input
-                className="input min-w-0 flex-1"
-                aria-label={label('personName')}
-                placeholder={label('personName')}
-                value={person.name}
-                onChange={(event) => setPerson(person.key, { name: event.target.value })}
-              />
-              <input
-                className="input min-w-0 flex-1"
-                aria-label={label('personContact')}
-                placeholder={label('personContact')}
-                value={person.contact}
-                onChange={(event) => setPerson(person.key, { contact: event.target.value })}
-              />
-              {people.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={label('removePerson')}
-                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-dark-400 transition-colors hover:text-error-400"
-                  onClick={() => setPeople((rows) => rows.filter((r) => r.key !== person.key))}
-                >
-                  <TrashIcon className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          ))}
+          {people.map((person) => {
+            const nameMissing = person.name.trim() === '' && person.contact.trim() !== '';
+            return (
+              <div key={person.key}>
+                <div className="flex items-center gap-2">
+                  <input
+                    className={
+                      nameMissing ? 'input input-error min-w-0 flex-1' : 'input min-w-0 flex-1'
+                    }
+                    aria-label={label('personName')}
+                    aria-invalid={nameMissing || undefined}
+                    placeholder={label('personName')}
+                    value={person.name}
+                    onChange={(event) => setPerson(person.key, { name: event.target.value })}
+                  />
+                  <input
+                    className="input min-w-0 flex-1"
+                    aria-label={label('personContact')}
+                    placeholder={label('personContact')}
+                    value={person.contact}
+                    onChange={(event) => setPerson(person.key, { contact: event.target.value })}
+                  />
+                  {people.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={label('removePerson')}
+                      className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-dark-400 transition-colors hover:text-error-400"
+                      onClick={() => setPeople((rows) => rows.filter((r) => r.key !== person.key))}
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                {nameMissing && (
+                  <p className="mt-1 text-xs text-error-400">{label('personNameRequired')}</p>
+                )}
+              </div>
+            );
+          })}
           <button
             type="button"
             className="btn-secondary flex items-center gap-1"
@@ -328,7 +367,11 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
         </fieldset>
 
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={() => navigate(-1)}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigate(isEdit ? `${LIST}/${linkId}` : LIST)}
+          >
             {t('common.cancel')}
           </button>
           <button type="submit" className="btn-primary" disabled={!valid || mutation.isPending}>

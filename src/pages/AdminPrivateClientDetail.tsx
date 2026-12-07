@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { adminPrivateClientsApi } from '@/api/adminPrivateClients';
+import { adminPrivateClientsApi, type PrivateClientDetail } from '@/api/adminPrivateClients';
 import { AdminBackButton } from '@/components/admin';
 import { PaymentForm } from '@/components/admin/privateClients/PaymentForm';
 import { ActivityLine, PaymentBadge } from '@/components/admin/privateClients/StatusBadges';
@@ -50,7 +50,8 @@ export default function AdminPrivateClientDetail() {
     enabled: Number.isInteger(linkId),
   });
 
-  const refresh = () => {
+  const refresh = (saved: PrivateClientDetail) => {
+    queryClient.setQueryData(['admin-private-client', linkId], saved);
     queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
     queryClient.invalidateQueries({ queryKey: ['admin-private-client', linkId] });
   };
@@ -59,7 +60,10 @@ export default function AdminPrivateClientDetail() {
   const archiveMutation = useMutation({
     mutationFn: (archive: boolean) =>
       archive ? adminPrivateClientsApi.archive(linkId) : adminPrivateClientsApi.unarchive(linkId),
-    onSuccess: refresh,
+    onSuccess: (saved) => {
+      setPaying(false);
+      refresh(saved);
+    },
     onError,
   });
   const deleteMutation = useMutation({
@@ -78,6 +82,14 @@ export default function AdminPrivateClientDetail() {
 
   const canEdit = data?.can_edit === true;
 
+  if (isLoading) {
+    return (
+      <PageSkeleton variant="admin" leading={2} titleWidth="w-56" className="space-y-4">
+        <Skeleton variant="card" className="h-40" />
+      </PageSkeleton>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 items-center gap-3">
@@ -86,12 +98,6 @@ export default function AdminPrivateClientDetail() {
           {data ? data.people.map((p) => p.name).join(', ') : t('admin.privateClients.title')}
         </h1>
       </div>
-
-      {isLoading && (
-        <PageSkeleton variant="admin" leading={2} titleWidth="w-56" className="space-y-4">
-          <Skeleton variant="card" className="h-40" />
-        </PageSkeleton>
-      )}
 
       {error && !data && (
         <p className="text-sm text-error-400">
@@ -111,7 +117,7 @@ export default function AdminPrivateClientDetail() {
 
           {canEdit && (
             <div className="flex flex-wrap gap-2">
-              {!data.is_free && !data.archived && !paying && (
+              {!data.is_free && !paying && (
                 <button type="button" className="btn-primary" onClick={() => setPaying(true)}>
                   {t('admin.privateClients.detail.recordPayment')}
                 </button>
@@ -191,33 +197,37 @@ export default function AdminPrivateClientDetail() {
             </Section>
           )}
 
-          <Section title={t('admin.privateClients.detail.devices')}>
-            {data.devices.length === 0 ? (
-              <p className="text-sm text-dark-400">{t('admin.privateClients.detail.noDevices')}</p>
-            ) : (
-              <>
-                <ul className="space-y-1">
-                  {data.devices.map((device, index) => (
-                    <li
-                      key={index}
-                      className="flex flex-wrap justify-between gap-x-3 text-sm text-dark-100"
-                    >
-                      <span>
-                        {[device.platform, device.model].filter(Boolean).join(' ') ||
-                          t('admin.privateClients.detail.unknownDevice')}
-                      </span>
-                      <span className="text-dark-400">
-                        {device.updated_at ? formatShortDate(device.updated_at) : '—'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs text-dark-400">
-                  {t('admin.privateClients.detail.deviceUpdatedHint')}
+          {data.activity !== null && (
+            <Section title={t('admin.privateClients.detail.devices')}>
+              {data.devices.length === 0 ? (
+                <p className="text-sm text-dark-400">
+                  {t('admin.privateClients.detail.noDevices')}
                 </p>
-              </>
-            )}
-          </Section>
+              ) : (
+                <>
+                  <ul className="space-y-1">
+                    {data.devices.map((device, index) => (
+                      <li
+                        key={index}
+                        className="flex flex-wrap justify-between gap-x-3 text-sm text-dark-100"
+                      >
+                        <span className="min-w-0 break-words">
+                          {[device.platform, device.model].filter(Boolean).join(' ') ||
+                            t('admin.privateClients.detail.unknownDevice')}
+                        </span>
+                        <span className="text-dark-400">
+                          {device.updated_at ? formatShortDate(device.updated_at) : '—'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-dark-400">
+                    {t('admin.privateClients.detail.deviceUpdatedHint')}
+                  </p>
+                </>
+              )}
+            </Section>
+          )}
 
           <Section title={t('admin.privateClients.detail.payments')}>
             {data.payments.length === 0 ? (
@@ -235,12 +245,13 @@ export default function AdminPrivateClientDetail() {
                       </div>
                       <div className="text-xs text-dark-400">
                         {t('admin.privateClients.detail.paidTo')} {calendarDate(payment.paid_until)}
-                        {payment.previous_paid_until &&
+                        {canEdit &&
+                          payment.previous_paid_until &&
                           ` · ${t('admin.privateClients.detail.previousPaidUntil', {
                             date: calendarDate(payment.previous_paid_until),
                           })}`}
                       </div>
-                      {payment.note && (
+                      {canEdit && payment.note && (
                         <div className="break-words text-xs text-dark-300">{payment.note}</div>
                       )}
                     </div>

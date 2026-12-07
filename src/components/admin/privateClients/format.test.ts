@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatBytes, formatRub, kopeksToRubInput, rubToKopeks } from './format';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formatBytes, formatRub, kopeksToRubInput, moscowToday, rubToKopeks } from './format';
 
 const norm = (s: string) => s.replace(/\s/g, ' ');
 const U = { gb: 'ГБ', mb: 'МБ' };
@@ -9,6 +9,24 @@ describe('privateClients format', () => {
     expect(norm(formatRub(300_000))).toBe('3 000 ₽');
     expect(norm(formatRub(96_367))).toBe('963,67 ₽');
     expect(norm(formatRub(0))).toBe('0 ₽');
+  });
+
+  it('ненулевые копейки — всегда два знака', () => {
+    expect(norm(formatRub(300_050))).toBe('3 000,50 ₽');
+    expect(norm(formatRub(300_005))).toBe('3 000,05 ₽');
+    expect(norm(formatRub(150))).toBe('1,50 ₽');
+  });
+
+  describe('moscowToday', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('берёт московскую дату, а не UTC', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-06T21:30:00Z'));
+      expect(moscowToday()).toBe('2026-12-07');
+      vi.setSystemTime(new Date('2026-12-06T20:59:00Z'));
+      expect(moscowToday()).toBe('2026-12-06');
+    });
   });
 
   it('байты', () => {

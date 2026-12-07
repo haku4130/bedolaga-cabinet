@@ -71,7 +71,9 @@ const state: { detail: PrivateClientDetail; failWith: unknown } = {
   detail: ownerDetail(),
   failWith: null,
 };
+let lastClient: QueryClient;
 const calls = {
+  candidates: 0,
   create: [] as PrivateClientLinkInput[],
   update: [] as { id: number; body: Partial<PrivateClientLinkInput> }[],
 };
@@ -92,11 +94,13 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
         calls.update.push({ id, body });
         return result(id);
       },
-      candidates: () =>
-        Promise.resolve({
+      candidates: () => {
+        calls.candidates += 1;
+        return Promise.resolve({
           items: [{ panel_user_id: 1, username: 'uk1_personal_b' }],
           panel_available: true,
-        }),
+        });
+      },
       referrers: () => Promise.resolve({ items: [{ user_id: 7, name: 'Пётр' }] }),
     },
   };
@@ -121,6 +125,7 @@ afterEach(() => {
   cleanup();
   state.detail = ownerDetail();
   state.failWith = null;
+  calls.candidates = 0;
   calls.create = [];
   calls.update = [];
   notifications.length = 0;
@@ -134,6 +139,7 @@ function Where() {
 async function renderPage(path: string) {
   const Page = (await import('./AdminPrivateClientForm')).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  lastClient = client;
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
@@ -275,7 +281,6 @@ describe('форма частного клиента', () => {
     await waitFor(() => expect(calls.update).toHaveLength(1));
     expect(calls.update[0].id).toBe(5);
     expect(calls.update[0].body).toEqual({
-      panel_username: 'de3_personal',
       location: 'DE',
       server: 'de3',
       exit_ip: '1.2.3.4',
@@ -293,6 +298,114 @@ describe('форма частного клиента', () => {
     );
     const keys = invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
     expect(keys).toContain(JSON.stringify(['admin-private-client', 5]));
+  });
+
+  it('правка с новым именем в панели шлёт panel_username', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() =>
+      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
+        'de3_personal',
+      ),
+    );
+    type('Имя в панели', '  de3_other ');
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(calls.update).toHaveLength(1));
+    expect(calls.update[0].body.panel_username).toBe('de3_other');
+  });
+
+  it('«Сбросить» возвращает срок оплаты в null', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() =>
+      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
+        'de3_personal',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
+    expect(screen.queryByRole('button', { name: 'Сбросить' })).toBeNull();
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(calls.update).toHaveLength(1));
+    expect(calls.update[0].body.paid_until).toBeNull();
+  });
+
+  it('«Сбросить» нет, пока срок не задан', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+
+    expect(screen.queryByRole('button', { name: 'Сбросить' })).toBeNull();
+  });
+
+  it('неверная сумма и расход подсвечены с подсказкой', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fillRequired();
+    expect(screen.getByLabelText('Сумма за период, ₽').className).not.toContain('input-error');
+
+    type('Сумма за период, ₽', 'abc');
+    type('Расход в месяц, ₽', 'xyz');
+    expect(screen.getByLabelText('Сумма за период, ₽').className).toContain('input-error');
+    expect(screen.getByLabelText('Расход в месяц, ₽').className).toContain('input-error');
+    expect(screen.getAllByText(/Введите сумму в рублях/)).toHaveLength(2);
+
+    type('Сумма за период, ₽', '3000');
+    type('Расход в месяц, ₽', '');
+    expect(screen.queryByText(/Введите сумму в рублях/)).toBeNull();
+  });
+
+  it('контакт без имени подсвечивает имя и объясняет блокировку', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fillRequired();
+    type('Имя', '');
+    typeNth('Контакт', 0, '@someone');
+
+    expect(screen.getByLabelText('Имя').className).toContain('input-error');
+    expect(screen.getByText('Укажите имя для этого контакта')).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+
+    type('Имя', 'Клиент');
+    expect(screen.queryByText('Укажите имя для этого контакта')).toBeNull();
+  });
+
+  it('кандидаты запрашиваются под ключом списка и только при создании', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    await waitFor(() =>
+      expect(lastClient.getQueryData(['admin-private-clients', 'candidates'])).toBeTruthy(),
+    );
+    expect(calls.candidates).toBe(1);
+    cleanup();
+
+    await renderPage('/admin/private-clients/5/edit');
+    expect(calls.candidates).toBe(1);
+  });
+
+  it('после сохранения свежая карточка кладётся в кэш', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() =>
+      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
+        'de3_personal',
+      ),
+    );
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/5'),
+    );
+    expect(lastClient.getQueryData(['admin-private-client', 5])).toMatchObject({ id: 5 });
+  });
+
+  it('«Отмена» в правке ведёт на карточку, в создании на список', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() =>
+      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
+        'de3_personal',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/5');
+    cleanup();
+
+    await renderPage('/admin/private-clients/create?username=x');
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients');
   });
 
   it('без can_edit форма правки не показывается', async () => {
