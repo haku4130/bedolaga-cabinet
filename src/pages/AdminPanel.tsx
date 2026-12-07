@@ -624,15 +624,18 @@ export default function AdminPanel() {
 
   // System info + dashboard stats — polled every 60s via React Query
   // (replaces the manual setInterval + useState + cancelled-flag pattern).
+  const canReadStats = usePermissionStore((state) => state.hasPermission('stats:read'));
   const systemInfoQuery = useQuery<SystemInfo>({
     queryKey: ['admin-panel-system-info'] as const,
     queryFn: () => statsApi.getSystemInfo(),
+    enabled: canReadStats,
     refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
   const dashboardStatsQuery = useQuery<DashboardStats>({
     queryKey: ['admin-panel-dashboard-stats'] as const,
     queryFn: () => statsApi.getDashboardStats(),
+    enabled: canReadStats,
     refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
@@ -679,67 +682,71 @@ export default function AdminPanel() {
         }}
       >
         {/* Stats Bar */}
-        <div className="hidden shrink-0 sm:flex">
-          <StatsBar systemInfo={systemInfo} dashboardStats={dashboardStats} loading={loading} />
-        </div>
+        {canReadStats && (
+          <div className="hidden shrink-0 sm:flex">
+            <StatsBar systemInfo={systemInfo} dashboardStats={dashboardStats} loading={loading} />
+          </div>
+        )}
 
         {/* Mobile: compact 2-column stats */}
-        <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:hidden">
-          {[
-            {
-              icon: <StatUptimeIcon />,
-              label: t('admin.panel.statsUptime'),
-              value: systemInfo?.uptime_seconds ? formatUptime(systemInfo.uptime_seconds) : '--',
-              cls: 'text-success-400',
-            },
-            {
-              icon: <StatBotIcon className="h-3.5 w-3.5" />,
-              label: t('admin.panel.statsBot'),
-              value: systemInfo?.bot_version ?? '--',
-              cls: 'text-accent-400',
-            },
-            {
-              icon: <StatTrialIcon className="h-3.5 w-3.5" />,
-              label: t('admin.panel.statsTrials'),
-              value: dashboardStats?.subscriptions?.trial?.toLocaleString() ?? '--',
-              cls: 'text-warning-400',
-            },
-            {
-              icon: <StatPaidIcon className="h-3.5 w-3.5" />,
-              label: t('admin.panel.statsPaid'),
-              value: dashboardStats?.subscriptions?.paid?.toLocaleString() ?? '--',
-              delta:
-                (dashboardStats?.subscriptions?.purchased_today ?? 0) > 0
-                  ? `+${dashboardStats?.subscriptions?.purchased_today}`
-                  : undefined,
-              cls: 'text-success-400',
-            },
-          ].map((s, i) => (
-            <div
-              key={i}
-              className={cn(
-                'flex items-center gap-2 rounded-xl border border-dark-700/50 bg-dark-800/40 px-2.5 py-2',
-                'light:border-champagne-300/50 light:bg-champagne-100/60',
-                loading && 'animate-pulse',
-              )}
-            >
-              <div className={cn('shrink-0', s.cls)}>{s.icon}</div>
-              <div className="flex min-w-0 flex-col">
-                <span className="flex items-center gap-1 font-mono text-[11px] font-bold text-dark-100 light:text-champagne-900">
-                  <span className="truncate">{s.value}</span>
-                  {'delta' in s && s.delta && (
-                    <span className="shrink-0 rounded border border-success-400/20 bg-success-400/10 px-1 text-2xs font-semibold text-success-400">
-                      {s.delta}
-                    </span>
-                  )}
-                </span>
-                <span className="truncate text-2xs text-dark-500 light:text-champagne-600">
-                  {s.label}
-                </span>
+        {canReadStats && (
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:hidden">
+            {[
+              {
+                icon: <StatUptimeIcon />,
+                label: t('admin.panel.statsUptime'),
+                value: systemInfo?.uptime_seconds ? formatUptime(systemInfo.uptime_seconds) : '--',
+                cls: 'text-success-400',
+              },
+              {
+                icon: <StatBotIcon className="h-3.5 w-3.5" />,
+                label: t('admin.panel.statsBot'),
+                value: systemInfo?.bot_version ?? '--',
+                cls: 'text-accent-400',
+              },
+              {
+                icon: <StatTrialIcon className="h-3.5 w-3.5" />,
+                label: t('admin.panel.statsTrials'),
+                value: dashboardStats?.subscriptions?.trial?.toLocaleString() ?? '--',
+                cls: 'text-warning-400',
+              },
+              {
+                icon: <StatPaidIcon className="h-3.5 w-3.5" />,
+                label: t('admin.panel.statsPaid'),
+                value: dashboardStats?.subscriptions?.paid?.toLocaleString() ?? '--',
+                delta:
+                  (dashboardStats?.subscriptions?.purchased_today ?? 0) > 0
+                    ? `+${dashboardStats?.subscriptions?.purchased_today}`
+                    : undefined,
+                cls: 'text-success-400',
+              },
+            ].map((s, i) => (
+              <div
+                key={i}
+                className={cn(
+                  'flex items-center gap-2 rounded-xl border border-dark-700/50 bg-dark-800/40 px-2.5 py-2',
+                  'light:border-champagne-300/50 light:bg-champagne-100/60',
+                  loading && 'animate-pulse',
+                )}
+              >
+                <div className={cn('shrink-0', s.cls)}>{s.icon}</div>
+                <div className="flex min-w-0 flex-col">
+                  <span className="flex items-center gap-1 font-mono text-[11px] font-bold text-dark-100 light:text-champagne-900">
+                    <span className="truncate">{s.value}</span>
+                    {'delta' in s && s.delta && (
+                      <span className="shrink-0 rounded border border-success-400/20 bg-success-400/10 px-1 text-2xs font-semibold text-success-400">
+                        {s.delta}
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate text-2xs text-dark-500 light:text-champagne-600">
+                    {s.label}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {/* Hero + Search */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
