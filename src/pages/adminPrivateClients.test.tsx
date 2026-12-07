@@ -117,6 +117,10 @@ const state: {
   candidates: { items: [], panel_available: true },
 };
 const calls = { candidates: 0, archived: [] as boolean[] };
+const control: { hold: Promise<void> | null; failArchived: boolean } = {
+  hold: null,
+  failArchived: false,
+};
 
 vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
@@ -125,7 +129,8 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
     adminPrivateClientsApi: {
       list: (archived = false) => {
         calls.archived.push(archived);
-        return Promise.resolve(state.list);
+        if (archived && control.failArchived) return Promise.reject(new Error('boom'));
+        return control.hold ? control.hold.then(() => state.list) : Promise.resolve(state.list);
       },
       candidates: () => {
         calls.candidates += 1;
@@ -156,6 +161,8 @@ afterEach(() => {
   state.candidates = { items: [], panel_available: true };
   calls.candidates = 0;
   calls.archived = [];
+  control.hold = null;
+  control.failArchived = false;
 });
 
 function LocationProbe() {
@@ -163,7 +170,7 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
-async function renderPage() {
+async function renderPage(waitForContent = true) {
   const Page = (await import('./AdminPrivateClients')).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -176,7 +183,7 @@ async function renderPage() {
       </PlatformProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText('Ссылок');
+  if (waitForContent) await screen.findByText('Ссылок');
 }
 
 describe('список частных клиентов', () => {
@@ -258,6 +265,53 @@ describe('список частных клиентов', () => {
     expect(screen.queryByText(/Пётр/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Добавить клиента' })).toBeNull();
     expect(calls.candidates).toBe(0);
+  });
+
+  it('сумма за период у платных ссылок, у бесплатной только «бесплатно»', async () => {
+    await renderPage();
+
+    const prices = screen.getAllByText((text) => text.replace(/\s/g, ' ') === '300 ₽ / 1 мес.');
+    expect(prices.length).toBeGreaterThan(0);
+    expect(screen.queryByText((text) => text.replace(/\s/g, ' ') === '0 ₽ / 1 мес.')).toBeNull();
+    expect(screen.getAllByText('бесплатно').length).toBeGreaterThan(0);
+  });
+
+  it('приводящий тоже видит сумму', async () => {
+    state.list = referrerList();
+    await renderPage();
+
+    expect(
+      screen.getAllByText((text) => text.replace(/\s/g, ' ') === '300 ₽ / 1 мес.').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('пока список грузится, нет шапки страницы, только скелетон', async () => {
+    let release: () => void = () => {};
+    control.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    await renderPage(false);
+
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByText('Частные клиенты')).toBeNull();
+    release();
+    await screen.findByText('Ссылок');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Частные клиенты');
+  });
+
+  it('ошибка запроса архивных видна, переключатель остаётся и возвращает список', async () => {
+    await renderPage();
+    control.failArchived = true;
+    fireEvent.click(screen.getByLabelText('Показать архивные'));
+
+    expect(await screen.findByText('Не удалось загрузить список')).toBeTruthy();
+    const toggle = screen.getByLabelText('Показать архивные') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    control.failArchived = false;
+    fireEvent.click(toggle);
+    expect((await screen.findAllByText(/Иван/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Не удалось загрузить список')).toBeNull();
   });
 
   it('клик по ячейке строки сам не уводит со страницы, переход только по ссылке', async () => {

@@ -39,9 +39,22 @@ export default function AdminPrivateClients() {
 
   const perMonth = (kopeks: number) =>
     t('admin.privateClients.totals.perMonth', { value: formatRub(kopeks) });
+  const priceText = (link: PrivateClientLink) =>
+    t('admin.privateClients.perPeriod', {
+      value: formatRub(link.price_kopeks),
+      n: link.period_months,
+    });
   const peopleText = (link: PrivateClientLink) => link.people.map((p) => p.name).join(', ');
   const ownerLine = (link: PrivateClientLink) =>
     `${link.panel_username ?? ''} · ${link.referrer?.name ?? t('admin.privateClients.referrerNone')}`;
+
+  if (isLoading) {
+    return (
+      <PageSkeleton variant="admin" leading={2} titleWidth="w-56" className="space-y-4">
+        <Skeleton variant="card" className="h-40" />
+      </PageSkeleton>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -59,17 +72,20 @@ export default function AdminPrivateClients() {
         )}
       </div>
 
-      {isLoading && (
-        <PageSkeleton variant="admin" leading={2} titleWidth="w-56" className="space-y-4">
-          <Skeleton variant="card" className="h-40" />
-        </PageSkeleton>
-      )}
-
-      {error && !data && (
+      {error && (
         <p className="text-sm text-error-400">
           {getApiErrorMessage(error, t('admin.privateClients.loadError'))}
         </p>
       )}
+
+      <label className="flex items-center gap-2 text-sm text-dark-300">
+        <input
+          type="checkbox"
+          checked={archived}
+          onChange={(event) => setArchived(event.target.checked)}
+        />
+        {t('admin.privateClients.showArchived')}
+      </label>
 
       {data && (
         <>
@@ -126,15 +142,6 @@ export default function AdminPrivateClients() {
             </div>
           )}
 
-          <label className="flex items-center gap-2 text-sm text-dark-300">
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(event) => setArchived(event.target.checked)}
-            />
-            {t('admin.privateClients.showArchived')}
-          </label>
-
           {data.items.length === 0 && (
             <p className="text-sm text-dark-400">{t('admin.privateClients.empty')}</p>
           )}
@@ -157,11 +164,14 @@ export default function AdminPrivateClients() {
                             <div className="truncate text-xs text-dark-400">{ownerLine(link)}</div>
                           )}
                         </div>
-                        <div className="shrink-0">
+                        <div className="shrink-0 space-y-1 text-right">
                           <PaymentBadge link={link} />
+                          {!link.is_free && (
+                            <div className="text-xs text-dark-300">{priceText(link)}</div>
+                          )}
                         </div>
                       </div>
-                      <div className="text-xs text-dark-400">
+                      <div className="break-words text-xs text-dark-400">
                         {link.location} · {link.server}
                         {link.archived && ` · ${t('admin.privateClients.archivedBadge')}`}
                       </div>
@@ -195,7 +205,7 @@ export default function AdminPrivateClients() {
                         key={link.id}
                         className="border-t border-dark-700/40 align-top hover:bg-dark-800/30"
                       >
-                        <td className="py-2 pr-3">
+                        <td className="py-2 pr-3 [overflow-wrap:anywhere]">
                           <Link to={`${DETAIL}/${link.id}`} className="text-dark-100">
                             {peopleText(link)}
                           </Link>
@@ -203,7 +213,7 @@ export default function AdminPrivateClients() {
                             <div className="text-xs text-dark-400">{ownerLine(link)}</div>
                           )}
                         </td>
-                        <td className="py-2 pr-3 text-dark-300">
+                        <td className="py-2 pr-3 text-dark-300 [overflow-wrap:anywhere]">
                           {link.location} · {link.server}
                           {link.archived && (
                             <span className="badge badge-neutral ml-2">
@@ -216,6 +226,9 @@ export default function AdminPrivateClients() {
                         </td>
                         <td className="py-2 pr-3">
                           <PaymentBadge link={link} />
+                          {!link.is_free && (
+                            <div className="mt-1 text-xs text-dark-300">{priceText(link)}</div>
+                          )}
                         </td>
                       </tr>
                     ))}

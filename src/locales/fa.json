@@ -5419,7 +5419,13 @@
         "never": "هرگز متصل نشده",
         "devices": "{{n}} دستگاه",
         "traffic30": "{{value}} / ۳۰ روز",
-        "total": "در مجموع {{value}}"
+        "total": "در مجموع {{value}}",
+        "online": "آنلاین {{age}}",
+        "panelStatus": {
+          "DISABLED": "در پنل غیرفعال است",
+          "EXPIRED": "در پنل منقضی شده",
+          "LIMITED": "در پنل محدود شده"
+        }
       },
       "detail": {
         "recordPayment": "ثبت پرداخت",
@@ -5483,8 +5489,13 @@
         "personContact": "راه ارتباطی",
         "addPerson": "افزودن فرد",
         "removePerson": "حذف فرد",
-        "noAccess": "اجازه ویرایش ندارید"
-      }
+        "noAccess": "اجازه ویرایش ندارید",
+        "resetDate": "بازنشانی",
+        "personNameRequired": "نام این مخاطب را وارد کنید",
+        "invalidAmount": "مبلغ را به روبل وارد کنید، مثلاً 3000 یا 1500.50",
+        "invalidPeriod": "دوره تعداد صحیح ماه است، حداقل ۱"
+      },
+      "perPeriod": "{{value}} / {{n}} ماه"
     }
   },
   "adminUpdates": {

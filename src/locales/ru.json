@@ -6271,7 +6271,13 @@
         "never": "не подключался",
         "devices": "{{n}} устр.",
         "traffic30": "{{value}} / 30 дн.",
-        "total": "{{value}} всего"
+        "total": "{{value}} всего",
+        "online": "онлайн {{age}}",
+        "panelStatus": {
+          "DISABLED": "отключён в панели",
+          "EXPIRED": "истёк в панели",
+          "LIMITED": "лимит в панели"
+        }
       },
       "detail": {
         "recordPayment": "Записать оплату",
@@ -6335,8 +6341,13 @@
         "personContact": "Контакт",
         "addPerson": "Добавить человека",
         "removePerson": "Убрать человека",
-        "noAccess": "Нет прав на редактирование"
-      }
+        "noAccess": "Нет прав на редактирование",
+        "resetDate": "Сбросить",
+        "personNameRequired": "Укажите имя для этого контакта",
+        "invalidAmount": "Введите сумму в рублях, например 3000 или 1500,50",
+        "invalidPeriod": "Период — целое число месяцев, от 1"
+      },
+      "perPeriod": "{{value}} / {{n}} мес."
     }
   },
   "adminUpdates": {

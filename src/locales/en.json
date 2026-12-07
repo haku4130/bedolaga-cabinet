@@ -5702,7 +5702,13 @@
         "never": "never connected",
         "devices": "{{n}} dev.",
         "traffic30": "{{value}} / 30 d.",
-        "total": "{{value}} total"
+        "total": "{{value}} total",
+        "online": "online {{age}}",
+        "panelStatus": {
+          "DISABLED": "disabled in panel",
+          "EXPIRED": "expired in panel",
+          "LIMITED": "limited in panel"
+        }
       },
       "detail": {
         "recordPayment": "Record payment",
@@ -5766,8 +5772,13 @@
         "personContact": "Contact",
         "addPerson": "Add person",
         "removePerson": "Remove person",
-        "noAccess": "No permission to edit"
-      }
+        "noAccess": "No permission to edit",
+        "resetDate": "Reset",
+        "personNameRequired": "Enter a name for this contact",
+        "invalidAmount": "Enter an amount in rubles, e.g. 3000 or 1500.50",
+        "invalidPeriod": "Period is a whole number of months, at least 1"
+      },
+      "perPeriod": "{{value}} / {{n}} mo."
     }
   },
   "adminUpdates": {

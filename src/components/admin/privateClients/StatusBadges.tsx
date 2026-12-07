@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { PrivateClientLink } from '@/api/adminPrivateClients';
+import { relativeAge } from '@/components/admin/reachability/relativeAge';
 import { formatShortDate, parseCalendarDate } from '@/utils/format';
 import { formatBytes } from './format';
 
@@ -9,6 +10,12 @@ const PAYMENT_BADGE = {
   overdue: 'badge-error',
   unset: 'badge-warning',
 } as const;
+
+const PANEL_STATUS_BADGE: Record<string, string> = {
+  DISABLED: 'badge-error',
+  EXPIRED: 'badge-warning',
+  LIMITED: 'badge-warning',
+};
 
 export function PaymentBadge({ link }: { link: PrivateClientLink }) {
   const { t } = useTranslation();
@@ -30,7 +37,7 @@ export function PaymentBadge({ link }: { link: PrivateClientLink }) {
 }
 
 export function ActivityLine({ link }: { link: PrivateClientLink }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { activity, silent_days } = link;
 
   if (!activity) {
@@ -40,7 +47,21 @@ export function ActivityLine({ link }: { link: PrivateClientLink }) {
   const units = { gb: t('common.units.gb'), mb: t('common.units.mb') };
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-dark-300">
+      {activity.panel_status !== 'ACTIVE' && (
+        <span className={`badge ${PANEL_STATUS_BADGE[activity.panel_status] ?? 'badge-neutral'}`}>
+          {t(`admin.privateClients.activity.panelStatus.${activity.panel_status}`, {
+            defaultValue: activity.panel_status,
+          })}
+        </span>
+      )}
       <span>{t('admin.privateClients.activity.devices', { n: activity.devices_count })}</span>
+      {activity.online_at && (
+        <span>
+          {t('admin.privateClients.activity.online', {
+            age: relativeAge(activity.online_at, i18n.language),
+          })}
+        </span>
+      )}
       <span>
         {t('admin.privateClients.activity.traffic30', {
           value: formatBytes(activity.bytes_30d, units),

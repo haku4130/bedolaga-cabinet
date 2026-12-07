@@ -5388,7 +5388,13 @@
         "never": "从未连接",
         "devices": "{{n}} 台设备",
         "traffic30": "{{value}} / 30 天",
-        "total": "共 {{value}}"
+        "total": "共 {{value}}",
+        "online": "在线 {{age}}",
+        "panelStatus": {
+          "DISABLED": "面板中已停用",
+          "EXPIRED": "面板中已过期",
+          "LIMITED": "面板中已限流"
+        }
       },
       "detail": {
         "recordPayment": "记录付款",
@@ -5452,8 +5458,13 @@
         "personContact": "联系方式",
         "addPerson": "添加人员",
         "removePerson": "移除人员",
-        "noAccess": "无编辑权限"
-      }
+        "noAccess": "无编辑权限",
+        "resetDate": "重置",
+        "personNameRequired": "请填写此联系人的姓名",
+        "invalidAmount": "请输入卢布金额，例如 3000 或 1500.50",
+        "invalidPeriod": "周期为整数月，至少 1"
+      },
+      "perPeriod": "{{value}} / {{n}} 个月"
     }
   },
   "adminUpdates": {
