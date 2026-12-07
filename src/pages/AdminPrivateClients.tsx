@@ -143,10 +143,10 @@ export default function AdminPrivateClients() {
                 {recreated.map((entry) => (
                   <li
                     key={entry.link_id}
-                    className="flex items-center justify-between gap-3 text-sm text-dark-200"
+                    className="flex flex-col gap-2 text-sm text-dark-200 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
                     <span className="min-w-0 truncate font-mono">{entry.username}</span>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
                       <Link
                         to={`${DETAIL}/${entry.link_id}`}
                         className="text-xs text-dark-300 underline"
