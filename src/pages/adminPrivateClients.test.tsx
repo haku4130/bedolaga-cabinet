@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
 import type {
@@ -158,6 +158,11 @@ afterEach(() => {
   calls.archived = [];
 });
 
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname}</div>;
+}
+
 async function renderPage() {
   const Page = (await import('./AdminPrivateClients')).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -166,6 +171,7 @@ async function renderPage() {
       <PlatformProvider>
         <MemoryRouter initialEntries={['/admin/private-clients']}>
           <Page />
+          <LocationProbe />
         </MemoryRouter>
       </PlatformProvider>
     </QueryClientProvider>,
@@ -238,5 +244,29 @@ describe('список частных клиентов', () => {
       .map((a) => a.getAttribute('href'))
       .filter(Boolean);
     expect(hrefs).toContain('/admin/private-clients/1');
+  });
+
+  it('данные владельца не показываются при can_edit=false, даже если пришли', async () => {
+    const leaked = ownerList();
+    state.list = { ...leaked, can_edit: false };
+    await renderPage();
+
+    expect((await screen.findAllByText('просрочено 3 дн.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Серверы')).toBeNull();
+    expect(screen.queryByText('Маржа')).toBeNull();
+    expect(screen.queryByText(/de3_personal/)).toBeNull();
+    expect(screen.queryByText(/Пётр/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Добавить клиента' })).toBeNull();
+    expect(calls.candidates).toBe(0);
+  });
+
+  it('клик по ячейке строки сам не уводит со страницы, переход только по ссылке', async () => {
+    await renderPage();
+
+    fireEvent.click(screen.getAllByRole('cell')[2]);
+    expect(screen.getByTestId('location').textContent).toBe('/admin/private-clients');
+
+    fireEvent.click(screen.getAllByRole('link', { name: /Иван/ })[0]);
+    expect(screen.getByTestId('location').textContent).toBe('/admin/private-clients/1');
   });
 });

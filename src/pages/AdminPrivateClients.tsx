@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { adminPrivateClientsApi, type PrivateClientLink } from '@/api/adminPrivateClients';
 import { AdminBackButton } from '@/components/admin';
 import { ActivityLine, PaymentBadge } from '@/components/admin/privateClients/StatusBadges';
@@ -22,7 +22,6 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
 
 export default function AdminPrivateClients() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [archived, setArchived] = useState(false);
 
   const { data, isLoading, error } = useQuery({
@@ -83,13 +82,13 @@ export default function AdminPrivateClients() {
               label={t('admin.privateClients.totals.income')}
               value={perMonth(data.totals.monthly_income_kopeks)}
             />
-            {data.totals.monthly_cost_kopeks != null && (
+            {canEdit && data.totals.monthly_cost_kopeks != null && (
               <Tile
                 label={t('admin.privateClients.totals.costs')}
                 value={perMonth(data.totals.monthly_cost_kopeks)}
               />
             )}
-            {data.totals.margin_kopeks != null && (
+            {canEdit && data.totals.margin_kopeks != null && (
               <Tile
                 label={t('admin.privateClients.totals.margin')}
                 value={perMonth(data.totals.margin_kopeks)}
@@ -194,8 +193,7 @@ export default function AdminPrivateClients() {
                     {data.items.map((link) => (
                       <tr
                         key={link.id}
-                        className="cursor-pointer border-t border-dark-700/40 align-top hover:bg-dark-800/30"
-                        onClick={() => navigate(`${DETAIL}/${link.id}`)}
+                        className="border-t border-dark-700/40 align-top hover:bg-dark-800/30"
                       >
                         <td className="py-2 pr-3">
                           <Link to={`${DETAIL}/${link.id}`} className="text-dark-100">
