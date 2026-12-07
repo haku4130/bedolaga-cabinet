@@ -429,6 +429,41 @@ describe('карточка частного клиента', () => {
     await waitFor(() => expect(screen.queryByText('Новая оплата')).toBeNull());
   });
 
+  it('без предложенного срока форма оплаты открывается с пустой датой и неактивной кнопкой', async () => {
+    state.detail = ownerDetail({ suggested_paid_until: null, payments: [] });
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+
+    const save = screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(calls.addPayment).toHaveLength(0);
+  });
+
+  it('удаление последней оплаты закрывает открытую форму, повторное открытие берёт свежие значения', async () => {
+    state.detail = ownerDetail({
+      price_kopeks: 300_000,
+      suggested_paid_until: '2027-02-07',
+      payments: [pay(1, true)],
+    });
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    fireEvent.change(screen.getByLabelText('Сумма, ₽'), { target: { value: '777' } });
+    expect(screen.getByText('Новая оплата')).toBeTruthy();
+
+    state.writeResult = ownerDetail({
+      price_kopeks: 300_000,
+      suggested_paid_until: '2027-01-07',
+      payments: [],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить последнюю оплату' }));
+    await waitFor(() => expect(calls.deletePayment).toEqual([1]));
+    await waitFor(() => expect(screen.queryByText('Новая оплата')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Записать оплату' }));
+    expect((screen.getByLabelText('Сумма, ₽') as HTMLInputElement).value).toBe('3000');
+  });
+
   it('без данных панели блок устройств скрыт', async () => {
     state.detail = ownerDetail({ activity: null, daily: [], devices: [] });
     await renderPage();

@@ -351,6 +351,29 @@ describe('форма частного клиента', () => {
     expect(screen.queryByText(/Введите сумму в рублях/)).toBeNull();
   });
 
+  it('очищенная сумма подсвечена с подсказкой, нетронутая пустая нейтральна', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    const price = () => screen.getByLabelText('Сумма за период, ₽');
+    expect(price().className).not.toContain('input-error');
+    expect(screen.queryByText('Укажите сумму за период')).toBeNull();
+
+    type('Сумма за период, ₽', '3000');
+    type('Сумма за период, ₽', '');
+    expect(price().className).toContain('input-error');
+    expect(screen.getByText('Укажите сумму за период')).toBeTruthy();
+
+    type('Сумма за период, ₽', '3000');
+    expect(screen.queryByText('Укажите сумму за период')).toBeNull();
+  });
+
+  it('уход из пустой суммы без ввода тоже включает подсказку', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fireEvent.blur(screen.getByLabelText('Сумма за период, ₽'));
+
+    expect(screen.getByLabelText('Сумма за период, ₽').className).toContain('input-error');
+    expect(screen.getByText('Укажите сумму за период')).toBeTruthy();
+  });
+
   it('контакт без имени подсвечивает имя и объясняет блокировку', async () => {
     await renderPage('/admin/private-clients/create?username=x');
     fillRequired();

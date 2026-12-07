@@ -56,6 +56,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   );
   const [isFree, setIsFree] = useState(initial?.is_free ?? false);
   const [price, setPrice] = useState(initial ? kopeksToRubInput(initial.price_kopeks) : '');
+  const [priceTouched, setPriceTouched] = useState(false);
   const [period, setPeriod] = useState(String(initial?.period_months ?? 1));
   const [paidUntil, setPaidUntil] = useState(initial?.paid_until ?? '');
   const [cost, setCost] = useState(
@@ -81,7 +82,8 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const priceKopeks = isFree ? 0 : rubToKopeks(price);
   const costKopeks = cost.trim() === '' ? null : rubToKopeks(cost);
   const periodMonths = /^\d+$/.test(period.trim()) ? Number(period) : 0;
-  const priceInvalid = !isFree && price.trim() !== '' && priceKopeks === null;
+  const priceEmpty = price.trim() === '';
+  const priceInvalid = !isFree && (priceEmpty ? priceTouched : priceKopeks === null);
   const costInvalid = cost.trim() !== '' && costKopeks === null;
   const periodInvalid = periodMonths < 1;
   const peopleValid =
@@ -248,10 +250,16 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                 inputMode="decimal"
                 value={price}
                 aria-invalid={priceInvalid || undefined}
-                onChange={(event) => setPrice(event.target.value)}
+                onChange={(event) => {
+                  setPriceTouched(true);
+                  setPrice(event.target.value);
+                }}
+                onBlur={() => setPriceTouched(true)}
               />
               {priceInvalid && (
-                <p className="mt-1 text-xs text-error-400">{label('invalidAmount')}</p>
+                <p className="mt-1 text-xs text-error-400">
+                  {label(priceEmpty ? 'priceRequired' : 'invalidAmount')}
+                </p>
               )}
             </div>
             <div>

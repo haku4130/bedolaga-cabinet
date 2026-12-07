@@ -5776,7 +5776,8 @@
         "resetDate": "Reset",
         "personNameRequired": "Enter a name for this contact",
         "invalidAmount": "Enter an amount in rubles, e.g. 3000 or 1500.50",
-        "invalidPeriod": "Period is a whole number of months, at least 1"
+        "invalidPeriod": "Period is a whole number of months, at least 1",
+        "priceRequired": "Enter the price for the period"
       },
       "perPeriod": "{{value}} / {{n}} mo."
     }

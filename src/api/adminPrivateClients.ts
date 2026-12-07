@@ -77,7 +77,7 @@ export interface PrivateClientDetail extends PrivateClientLink {
     updated_at: string | null;
   }[];
   payments: PrivateClientPayment[];
-  suggested_paid_until?: string;
+  suggested_paid_until?: string | null;
   can_edit: boolean;
 }
 

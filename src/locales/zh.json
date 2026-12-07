@@ -5462,7 +5462,8 @@
         "resetDate": "重置",
         "personNameRequired": "请填写此联系人的姓名",
         "invalidAmount": "请输入卢布金额，例如 3000 或 1500.50",
-        "invalidPeriod": "周期为整数月，至少 1"
+        "invalidPeriod": "周期为整数月，至少 1",
+        "priceRequired": "请填写每期金额"
       },
       "perPeriod": "{{value}} / {{n}} 个月"
     }

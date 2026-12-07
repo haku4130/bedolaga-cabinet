@@ -68,7 +68,10 @@ export default function AdminPrivateClientDetail() {
   });
   const deleteMutation = useMutation({
     mutationFn: (paymentId: number) => adminPrivateClientsApi.deletePayment(linkId, paymentId),
-    onSuccess: refresh,
+    onSuccess: (saved) => {
+      setPaying(false);
+      refresh(saved);
+    },
     onError,
   });
 

@@ -5493,7 +5493,8 @@
         "resetDate": "بازنشانی",
         "personNameRequired": "نام این مخاطب را وارد کنید",
         "invalidAmount": "مبلغ را به روبل وارد کنید، مثلاً 3000 یا 1500.50",
-        "invalidPeriod": "دوره تعداد صحیح ماه است، حداقل ۱"
+        "invalidPeriod": "دوره تعداد صحیح ماه است، حداقل ۱",
+        "priceRequired": "مبلغ دوره را وارد کنید"
       },
       "perPeriod": "{{value}} / {{n}} ماه"
     }
