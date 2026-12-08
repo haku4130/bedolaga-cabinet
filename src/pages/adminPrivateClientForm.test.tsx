@@ -269,6 +269,17 @@ describe('форма частного клиента', () => {
     expect(screen.getAllByLabelText('Имя')).toHaveLength(1);
   });
 
+  it('у каждого поля строки человека есть подпись, видимая на узком экране', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+    const captions = [...document.querySelectorAll('span[aria-hidden="true"]')].map(
+      (el) => el.textContent,
+    );
+    expect(captions.filter((c) => c === 'Имя')).toHaveLength(2);
+    expect(captions.filter((c) => c === 'Контакт')).toHaveLength(2);
+    expect(captions.filter((c) => c === 'Имя в панели')).toHaveLength(2);
+  });
+
   it('правка подставляет текущие значения и шлёт PATCH', async () => {
     const invalidate = await renderPage('/admin/private-clients/5/edit');
     await waitFor(() => expect(panelInput().value).toBe('de3_personal'));

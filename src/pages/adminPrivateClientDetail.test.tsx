@@ -575,11 +575,28 @@ describe('карточка частного клиента', () => {
 
   describe('молчит', () => {
     it('молчит клиент — плашка клиента в шапке', async () => {
-      state.detail = ownerDetail({ silent_days: 12 });
+      state.detail = ownerDetail({
+        silent_days: 12,
+        people: [
+          ownerPerson({ silent_days: 12 }),
+          ownerPerson({ id: 14, name: 'Олег', silent_days: 12 }),
+        ],
+      });
       await renderPage();
 
       expect(screen.getAllByTestId('client-silent')).toHaveLength(1);
-      expect(screen.getByText('молчит 12 дн.')).toBeTruthy();
+      expect(screen.getAllByText('молчит 12 дн.')).toHaveLength(3);
+    });
+
+    it('у одного привязанного человека плашки клиента нет, остаётся плашка человека', async () => {
+      state.detail = ownerDetail({
+        silent_days: 12,
+        people: [ownerPerson({ silent_days: 12 })],
+      });
+      await renderPage();
+
+      expect(screen.queryByTestId('client-silent')).toBeNull();
+      expect(screen.getAllByText('молчит 12 дн.')).toHaveLength(1);
     });
 
     it('молчит человек — «молчит» в его блоке, плашки клиента нет', async () => {

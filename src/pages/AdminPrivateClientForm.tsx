@@ -334,41 +334,59 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
               !(index === 0 && !isEdit && person.panelUsername === presetUsername);
             const panelBad = panelInvalid(index) || panelDuplicate(index);
             return (
-              <div key={person.key}>
+              <div
+                key={person.key}
+                className="rounded-xl border border-dark-700/40 p-2 sm:rounded-none sm:border-0 sm:p-0"
+              >
                 <div className="flex items-start gap-2">
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
-                    <input
-                      className={
-                        nameMissing || linkNameMissing
-                          ? 'input input-error min-w-0'
-                          : 'input min-w-0'
-                      }
-                      aria-label={label('personName')}
-                      aria-invalid={nameMissing || linkNameMissing || undefined}
-                      placeholder={label('personName')}
-                      value={person.name}
-                      onChange={(event) => setPerson(person.key, { name: event.target.value })}
-                    />
-                    <input
-                      className="input min-w-0"
-                      aria-label={label('personContact')}
-                      placeholder={label('personContact')}
-                      value={person.contact}
-                      onChange={(event) => setPerson(person.key, { contact: event.target.value })}
-                    />
-                    <input
-                      className={panelBad ? 'input input-error min-w-0' : 'input min-w-0'}
-                      aria-label={label('personPanelUsername')}
-                      aria-invalid={panelBad || undefined}
-                      placeholder={label('personPanelUsername')}
-                      list="pc-candidates"
-                      maxLength={64}
-                      autoComplete="off"
-                      value={person.panelUsername}
-                      onChange={(event) =>
-                        setPerson(person.key, { panelUsername: event.target.value })
-                      }
-                    />
+                    <div className="min-w-0">
+                      <span aria-hidden className="mb-1 block text-xs text-dark-400 sm:hidden">
+                        {label('personName')}
+                      </span>
+                      <input
+                        className={
+                          nameMissing || linkNameMissing
+                            ? 'input input-error min-w-0'
+                            : 'input min-w-0'
+                        }
+                        aria-label={label('personName')}
+                        aria-invalid={nameMissing || linkNameMissing || undefined}
+                        placeholder={label('personName')}
+                        value={person.name}
+                        onChange={(event) => setPerson(person.key, { name: event.target.value })}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <span aria-hidden className="mb-1 block text-xs text-dark-400 sm:hidden">
+                        {label('personContact')}
+                      </span>
+                      <input
+                        className="input min-w-0"
+                        aria-label={label('personContact')}
+                        placeholder={label('personContact')}
+                        value={person.contact}
+                        onChange={(event) => setPerson(person.key, { contact: event.target.value })}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <span aria-hidden className="mb-1 block text-xs text-dark-400 sm:hidden">
+                        {label('personPanelUsername')}
+                      </span>
+                      <input
+                        className={panelBad ? 'input input-error min-w-0' : 'input min-w-0'}
+                        aria-label={label('personPanelUsername')}
+                        aria-invalid={panelBad || undefined}
+                        placeholder={label('personPanelUsername')}
+                        list="pc-candidates"
+                        maxLength={64}
+                        autoComplete="off"
+                        value={person.panelUsername}
+                        onChange={(event) =>
+                          setPerson(person.key, { panelUsername: event.target.value })
+                        }
+                      />
+                    </div>
                   </div>
                   {people.length > 1 && (
                     <button

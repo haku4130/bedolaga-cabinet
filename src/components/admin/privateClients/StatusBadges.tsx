@@ -38,7 +38,8 @@ export function PaymentBadge({ link }: { link: PrivateClientLink }) {
 
 export function ClientSilentBadge({ link }: { link: PrivateClientLink }) {
   const { t } = useTranslation();
-  if (link.silent_days == null) return null;
+  // у одного привязанного человека значок клиента повторял бы значок человека
+  if (link.silent_days == null || link.people.filter((p) => p.has_link).length < 2) return null;
   return (
     <span className="badge badge-warning" data-testid="client-silent">
       {t('admin.privateClients.activity.silent', { n: link.silent_days })}

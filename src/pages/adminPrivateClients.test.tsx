@@ -363,11 +363,27 @@ describe('список частных клиентов', () => {
     cleanup();
     state.list = {
       ...referrerList(),
-      items: [link({ silent_days: 12, people: [person({ silent_days: null })] })],
+      items: [
+        link({
+          silent_days: 12,
+          people: [person({ silent_days: 12 }), person({ id: 2, name: 'Олег', silent_days: 12 })],
+        }),
+      ],
     };
     await renderPage();
     await screen.findAllByText('просрочено 3 дн.');
     expect(screen.getAllByTestId('client-silent').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('молчит 12 дн.').length).toBeGreaterThan(0);
+  });
+
+  it('у одного привязанного человека плашки клиента нет — она повторила бы плашку человека', async () => {
+    state.list = {
+      ...referrerList(),
+      items: [link({ silent_days: 12, people: [person({ silent_days: 12 })] })],
+    };
+    await renderPage();
+    await screen.findAllByText('просрочено 3 дн.');
+    expect(screen.queryAllByTestId('client-silent')).toHaveLength(0);
     expect(screen.getAllByText('молчит 12 дн.').length).toBeGreaterThan(0);
   });
 
