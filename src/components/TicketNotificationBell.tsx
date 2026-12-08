@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ticketNotificationsApi } from '../api/ticketNotifications';
 import { useAuthStore } from '../store/auth';
+import { usePermissionStore } from '@/store/permissions';
 import { useToast } from './Toast';
 import { useWebSocket, type WSMessage } from '../hooks/useWebSocket';
 import { useHeaderHeight } from '../hooks/useHeaderHeight';
@@ -15,7 +16,11 @@ interface TicketNotificationBellProps {
   isAdmin?: boolean;
 }
 
-export default function TicketNotificationBell({ isAdmin = false }: TicketNotificationBellProps) {
+export default function TicketNotificationBell({
+  isAdmin: onAdminRoute = false,
+}: TicketNotificationBellProps) {
+  const canReadTickets = usePermissionStore((state) => state.hasPermission('tickets:read'));
+  const isAdmin = onAdminRoute && canReadTickets;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

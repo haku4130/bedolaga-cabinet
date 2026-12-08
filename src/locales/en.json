@@ -1442,7 +1442,8 @@
       "bulkActions": "Bulk Actions",
       "infoPages": "Info Pages",
       "legalPages": "System pages",
-      "systemErrors": "System errors"
+      "systemErrors": "System errors",
+      "privateClients": "Private clients"
     },
     "panel": {
       "title": "Admin Panel",
@@ -5661,6 +5662,140 @@
         "retry": "Retry delivery",
         "retrySent": "Error sent to the admin chat",
         "retryFailed": "Could not send to the admin chat"
+      }
+    },
+    "privateClients": {
+      "title": "Private clients",
+      "add": "Add client",
+      "showArchived": "Show archived",
+      "archivedBadge": "archived",
+      "empty": "No clients yet",
+      "loadError": "Failed to load the list",
+      "referrerNone": "—",
+      "totals": {
+        "links": "Clients",
+        "income": "To receive",
+        "costs": "Servers",
+        "margin": "Margin",
+        "attention": "Need attention",
+        "perMonth": "{{value}}/mo"
+      },
+      "candidates": {
+        "title": "Not tracked yet",
+        "add": "Add"
+      },
+      "columns": {
+        "people": "Client and people",
+        "server": "Server",
+        "activity": "Activity",
+        "payment": "Payment"
+      },
+      "status": {
+        "free": "free",
+        "paidUntil": "paid until {{date}}",
+        "overdue": "overdue by {{n}} d.",
+        "unset": "no due date"
+      },
+      "activity": {
+        "none": "no activity data",
+        "silent": "silent for {{n}} d.",
+        "never": "never connected",
+        "devices": "{{n}} dev.",
+        "traffic30": "{{value}} / 30 d.",
+        "total": "{{value}} total",
+        "online": "online {{age}}",
+        "panelStatus": {
+          "DISABLED": "disabled in panel",
+          "EXPIRED": "expired in panel",
+          "LIMITED": "limited in panel"
+        },
+        "noLink": "no link issued",
+        "silentAll": "all silent for {{n}} d."
+      },
+      "detail": {
+        "recordPayment": "Record payment",
+        "edit": "Edit",
+        "archive": "Archive",
+        "unarchive": "Restore from archive",
+        "deletePayment": "Delete last payment",
+        "deleteConfirm": "Delete the last payment? The due date will go back to the previous one.",
+        "payments": "Payment history",
+        "noPayments": "No payments yet",
+        "devices": "Devices",
+        "noDevices": "No devices",
+        "deviceUpdatedHint": "Last subscription request, not a connection",
+        "traffic": "Traffic for 30 days",
+        "cost": "Cost",
+        "note": "Note",
+        "people": "People and contacts",
+        "serverBlock": "Server and IP",
+        "exitIp": "Exit IP",
+        "referrer": "Referrer",
+        "panelUser": "Panel user",
+        "price": "Price",
+        "perPeriod": "{{value}} for {{n}} mo.",
+        "loadError": "Could not load the client",
+        "paidTo": "Paid until",
+        "previousPaidUntil": "was until {{date}}",
+        "unknownDevice": "Device"
+      },
+      "payment": {
+        "title": "New payment",
+        "amount": "Amount, RUB",
+        "receivedOn": "Received on",
+        "paidUntil": "Paid until",
+        "note": "Comment"
+      },
+      "errors": {
+        "link_is_free": "A free client has no payments",
+        "not_last_payment": "Only the last payment can be deleted",
+        "panel_unavailable": "The panel is unavailable, try again later",
+        "panel_user_not_found": "User not found in the panel",
+        "link_exists": "This panel user is already linked to another person",
+        "referrer_not_found": "Referrer not found",
+        "person_has_no_link": "The person has no panel link",
+        "person_not_found": "Person not found for this client"
+      },
+      "form": {
+        "createTitle": "New client",
+        "editTitle": "Edit client",
+        "location": "Location",
+        "server": "Server",
+        "exitIp": "Exit IP",
+        "referrer": "Referrer",
+        "noReferrer": "No referrer",
+        "isFree": "Free client",
+        "price": "Amount per period, ₽",
+        "period": "Period, months",
+        "paidUntil": "Paid until",
+        "cost": "Monthly cost, ₽",
+        "note": "Note",
+        "people": "People",
+        "personName": "Name",
+        "personContact": "Contact",
+        "addPerson": "Add person",
+        "removePerson": "Remove person",
+        "noAccess": "No permission to edit",
+        "resetDate": "Reset",
+        "personNameRequired": "Enter a name for this contact",
+        "invalidAmount": "Enter an amount in rubles, e.g. 3000 or 1500.50",
+        "invalidPeriod": "Period is a whole number of months, at least 1",
+        "priceRequired": "Enter the price for the period",
+        "personPanelUsername": "Panel username",
+        "panelUsernameInvalid": "Latin letters, digits, \"_\" and \"-\" only",
+        "panelUsernameDuplicate": "This panel username is already set for another person",
+        "personNameRequiredForLink": "Enter the name of the person for this panel user",
+        "maxPeople": "Limit reached: 20 people"
+      },
+      "perPeriod": "{{value}} / {{n}} mo.",
+      "rebind": {
+        "title": "Re-created in the panel",
+        "action": "Rebind",
+        "actionCard": "Rebind to panel",
+        "hint": "If the panel user was re-created under the same name",
+        "done": "Person rebound",
+        "unchanged": "The panel user is the same, no rebind was needed",
+        "open": "Open card"
       }
     }
   },
