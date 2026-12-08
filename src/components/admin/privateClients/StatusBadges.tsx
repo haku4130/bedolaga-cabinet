@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { PrivateClientLink } from '@/api/adminPrivateClients';
+import type { PrivateClientLink, PrivateClientPerson } from '@/api/adminPrivateClients';
 import { relativeAge } from '@/components/admin/reachability/relativeAge';
 import { formatShortDate, parseCalendarDate } from '@/utils/format';
 import { formatBytes } from './format';
@@ -36,10 +36,25 @@ export function PaymentBadge({ link }: { link: PrivateClientLink }) {
   return <span className={`badge ${PAYMENT_BADGE[state] ?? 'badge-neutral'}`}>{text}</span>;
 }
 
-export function ActivityLine({ link }: { link: PrivateClientLink }) {
-  const { t, i18n } = useTranslation();
-  const { activity, silent_days } = link;
+export function ClientSilentBadge({ link }: { link: PrivateClientLink }) {
+  const { t } = useTranslation();
+  if (link.silent_days == null) return null;
+  return (
+    <span className="badge badge-warning" data-testid="client-silent">
+      {t('admin.privateClients.activity.silent', { n: link.silent_days })}
+    </span>
+  );
+}
 
+export function PersonActivityLine({ person }: { person: PrivateClientPerson }) {
+  const { t, i18n } = useTranslation();
+  const { activity, silent_days } = person;
+
+  if (!person.has_link) {
+    return (
+      <span className="text-xs text-dark-400">{t('admin.privateClients.activity.noLink')}</span>
+    );
+  }
   if (!activity) {
     return <span className="text-xs text-dark-400">{t('admin.privateClients.activity.none')}</span>;
   }

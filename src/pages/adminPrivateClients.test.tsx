@@ -8,6 +8,7 @@ import type {
   PrivateClientActivity,
   PrivateClientLink,
   PrivateClientList,
+  PrivateClientPerson,
 } from '@/api/adminPrivateClients';
 
 /**
@@ -50,9 +51,23 @@ const activity = (overrides: Partial<PrivateClientActivity> = {}): PrivateClient
   ...overrides,
 });
 
+const person = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson => ({
+  id: 11,
+  name: 'Иван',
+  contact: '@ivan',
+  has_link: true,
+  activity: activity(),
+  silent_days: null,
+  ...overrides,
+});
+
+// the owner's view of a person: the panel binding is present
+const ownerPerson = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson =>
+  person({ panel_user_id: 180, panel_username: 'de3_personal', ...overrides });
+
 const link = (overrides: Partial<PrivateClientLink> = {}): PrivateClientLink => ({
   id: 1,
-  people: [{ name: 'Иван', contact: '@ivan' }],
+  people: [person()],
   location: 'DE',
   server: 'de3',
   exit_ip: null,
@@ -61,7 +76,6 @@ const link = (overrides: Partial<PrivateClientLink> = {}): PrivateClientLink => 
   period_months: 1,
   paid_until: '2026-12-04',
   payment: { state: 'overdue', days_left: null, days_overdue: 3 },
-  activity: activity(),
   silent_days: null,
   archived: false,
   ...overrides,
@@ -69,23 +83,29 @@ const link = (overrides: Partial<PrivateClientLink> = {}): PrivateClientLink => 
 
 const ownerLinks = (first: Partial<PrivateClientLink> = {}): PrivateClientLink[] => [
   link({
-    panel_user_id: 180,
-    panel_username: 'de3_personal',
+    people: [ownerPerson()],
     referrer: { user_id: 7, name: 'Пётр' },
     monthly_cost_kopeks: 50000,
     ...first,
   }),
   link({
     id: 2,
-    people: [{ name: 'Анна', contact: null }],
+    people: [
+      ownerPerson({
+        id: 21,
+        name: 'Анна',
+        contact: null,
+        silent_days: 9,
+        panel_user_id: 182,
+        panel_username: 'sg1_personal_a',
+      }),
+    ],
     server: 'sg1',
     is_free: true,
     price_kopeks: 0,
     paid_until: null,
     payment: { state: 'free', days_left: null, days_overdue: null },
     silent_days: 9,
-    panel_user_id: 182,
-    panel_username: 'sg1_personal_a',
     referrer: null,
     monthly_cost_kopeks: null,
   }),
@@ -111,7 +131,7 @@ const referrerList = (): PrivateClientList => ({
 
 type Candidates = {
   items: { panel_user_id: number; username: string }[];
-  recreated?: { link_id: number; panel_user_id: number; username: string }[];
+  recreated?: { link_id: number; person_id: number; panel_user_id: number; username: string }[];
   panel_available: boolean;
 };
 
@@ -119,7 +139,7 @@ const state: { list: PrivateClientList; candidates: Candidates } = {
   list: ownerList(),
   candidates: { items: [], panel_available: true },
 };
-const calls = { candidates: 0, archived: [] as boolean[], rebind: [] as number[] };
+const calls = { candidates: 0, archived: [] as boolean[], rebindPerson: [] as [number, number][] };
 const control: {
   hold: Promise<void> | null;
   failArchived: boolean;
@@ -161,12 +181,12 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
         calls.candidates += 1;
         return Promise.resolve(state.candidates);
       },
-      rebind: (id: number) => {
-        calls.rebind.push(id);
+      rebindPerson: (linkId: number, personId: number) => {
+        calls.rebindPerson.push([linkId, personId]);
         if (control.rebindFail) return Promise.reject(control.rebindFail);
         return (control.rebindHold ?? Promise.resolve()).then(() => ({
-          id,
-          panel_user_id: control.rebindResultId ?? 190,
+          id: linkId,
+          people: [{ id: personId, panel_user_id: control.rebindResultId ?? 190 }],
         }));
       },
     },
@@ -199,7 +219,7 @@ afterEach(() => {
   control.rebindFail = null;
   control.rebindHold = null;
   control.rebindResultId = null;
-  calls.rebind = [];
+  calls.rebindPerson = [];
   notifications.length = 0;
 });
 
@@ -221,7 +241,7 @@ async function renderPage(waitForContent = true) {
       </PlatformProvider>
     </QueryClientProvider>,
   );
-  if (waitForContent) await screen.findByText('Ссылок');
+  if (waitForContent) await screen.findByText('Клиентов');
   return client;
 }
 
@@ -258,11 +278,97 @@ describe('список частных клиентов', () => {
   });
 
   it('без данных панели строка остаётся', async () => {
-    state.list = ownerList({ activity: null });
+    state.list = ownerList({ people: [ownerPerson({ activity: null })] });
     await renderPage();
 
     expect((await screen.findAllByText('нет данных активности')).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Иван/).length).toBeGreaterThan(0);
+  });
+
+  it('владелец видит состояние и имя в панели каждого человека', async () => {
+    const online = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    state.list = ownerList({
+      people: [
+        ownerPerson({ activity: activity({ online_at: online }) }),
+        ownerPerson({
+          id: 12,
+          name: 'Мария',
+          has_link: false,
+          activity: null,
+          panel_user_id: null,
+          panel_username: null,
+        }),
+        ownerPerson({
+          id: 13,
+          name: 'Олег',
+          activity: null,
+          panel_user_id: 183,
+          panel_username: 'de3_personal_c',
+        }),
+      ],
+    });
+    await renderPage();
+
+    expect((await screen.findAllByText(/онлайн 2 ч/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('ссылка не выдана').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('нет данных активности').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('de3_personal').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('de3_personal_c').length).toBeGreaterThan(0);
+    for (const name of ['Иван', 'Мария', 'Олег']) {
+      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('человек без ссылки показывает только «ссылка не выдана»', async () => {
+    state.list = ownerList({
+      people: [
+        ownerPerson({
+          has_link: false,
+          activity: null,
+          panel_user_id: null,
+          panel_username: null,
+        }),
+      ],
+    });
+    await renderPage();
+
+    expect((await screen.findAllByText('ссылка не выдана')).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('нет данных активности')).toHaveLength(0);
+  });
+
+  it('приводящий не видит имён в панели, даже если они пришли', async () => {
+    state.list = {
+      ...referrerList(),
+      items: [
+        link({ people: [ownerPerson(), ownerPerson({ id: 12, panel_username: 'x_other' })] }),
+      ],
+    };
+    await renderPage();
+
+    expect((await screen.findAllByText('просрочено 3 дн.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/de3_personal/)).toBeNull();
+    expect(screen.queryByText(/x_other/)).toBeNull();
+  });
+
+  it('клиент молчит — плашка по silent_days клиента, не по людям', async () => {
+    state.list = {
+      ...referrerList(),
+      items: [link({ silent_days: null, people: [person({ silent_days: 8 })] })],
+    };
+    await renderPage();
+    await screen.findAllByText('просрочено 3 дн.');
+    expect(screen.queryAllByTestId('client-silent')).toHaveLength(0);
+    expect(screen.getAllByText('молчит 8 дн.').length).toBeGreaterThan(0);
+
+    cleanup();
+    state.list = {
+      ...referrerList(),
+      items: [link({ silent_days: 12, people: [person({ silent_days: null })] })],
+    };
+    await renderPage();
+    await screen.findAllByText('просрочено 3 дн.');
+    expect(screen.getAllByTestId('client-silent').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('молчит 12 дн.').length).toBeGreaterThan(0);
   });
 
   it('пустой список', async () => {
@@ -273,7 +379,7 @@ describe('список частных клиентов', () => {
     };
     await renderPage();
 
-    expect(await screen.findByText('Пока нет ни одной ссылки')).toBeTruthy();
+    expect(await screen.findByText('Пока нет ни одного клиента')).toBeTruthy();
   });
 
   it('переключатель архивных запрашивает archived=true', async () => {
@@ -283,7 +389,7 @@ describe('список частных клиентов', () => {
     await waitFor(() => expect(calls.archived).toContain(true));
   });
 
-  it('строка ведёт на карточку ссылки', async () => {
+  it('строка ведёт на карточку клиента', async () => {
     await renderPage();
 
     const hrefs = (await screen.findAllByRole('link'))
@@ -306,7 +412,7 @@ describe('список частных клиентов', () => {
     expect(calls.candidates).toBe(0);
   });
 
-  it('сумма за период у платных ссылок, у бесплатной только «бесплатно»', async () => {
+  it('сумма за период у платных клиентов, у бесплатного только «бесплатно»', async () => {
     await renderPage();
 
     const prices = screen.getAllByText((text) => text.replace(/\s/g, ' ') === '300 ₽ / 1 мес.');
@@ -334,7 +440,7 @@ describe('список частных клиентов', () => {
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(screen.queryByText('Частные клиенты')).toBeNull();
     release();
-    await screen.findByText('Ссылок');
+    await screen.findByText('Клиентов');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Частные клиенты');
   });
 
@@ -364,7 +470,9 @@ describe('список частных клиентов', () => {
   });
 
   describe('пересозданные в панели', () => {
-    const recreated = [{ link_id: 2, panel_user_id: 190, username: 'sg1_personal_a' }];
+    const recreated = [
+      { link_id: 2, person_id: 21, panel_user_id: 190, username: 'sg1_personal_a' },
+    ];
 
     it('владелец видит отдельный блок со ссылкой на карточку и кнопкой', async () => {
       state.candidates = {
@@ -412,14 +520,14 @@ describe('список частных клиентов', () => {
       expect(screen.queryByText('Пересозданы в панели')).toBeNull();
     });
 
-    it('клик перепривязывает по id ссылки и сообщает об успехе', async () => {
+    it('плашка «Пересозданы» перепривязывает человека', async () => {
       state.candidates = { items: [], recreated, panel_available: true };
       await renderPage();
       fireEvent.click(await screen.findByRole('button', { name: 'Перепривязать' }));
 
-      await waitFor(() => expect(calls.rebind).toEqual([2]));
+      await waitFor(() => expect(calls.rebindPerson).toEqual([[2, 21]]));
       await waitFor(() =>
-        expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]),
+        expect(notifications).toEqual([{ type: 'success', message: 'Человек перепривязан' }]),
       );
     });
 
@@ -439,7 +547,7 @@ describe('список частных клиентов', () => {
       );
     });
 
-    it('после успеха обновляются список и карточка ссылки', async () => {
+    it('после успеха обновляются список и карточка клиента', async () => {
       state.candidates = { items: [], recreated, panel_available: true };
       const client = await renderPage();
       const refetch = calls.candidates;
@@ -448,7 +556,7 @@ describe('список частных клиентов', () => {
       await waitFor(() => expect(calls.candidates).toBeGreaterThan(refetch));
       expect(client.getQueryData(['admin-private-client', 2])).toEqual({
         id: 2,
-        panel_user_id: 190,
+        people: [{ id: 21, panel_user_id: 190 }],
       });
     });
 
@@ -466,7 +574,7 @@ describe('список частных клиентов', () => {
 
       await waitFor(() => expect(button.disabled).toBe(true));
       fireEvent.click(button);
-      expect(calls.rebind).toEqual([2]);
+      expect(calls.rebindPerson).toEqual([[2, 21]]);
       release();
       await waitFor(() => expect(button.disabled).toBe(false));
     });
@@ -478,7 +586,10 @@ describe('список частных клиентов', () => {
       });
       state.candidates = {
         items: [],
-        recreated: [...recreated, { link_id: 3, panel_user_id: 191, username: 'pl1_personal_c' }],
+        recreated: [
+          ...recreated,
+          { link_id: 3, person_id: 31, panel_user_id: 191, username: 'pl1_personal_c' },
+        ],
         panel_available: true,
       };
       await renderPage();
@@ -490,7 +601,7 @@ describe('список частных клиентов', () => {
 
       await waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
       fireEvent.click(buttons[1]);
-      expect(calls.rebind).toEqual([2]);
+      expect(calls.rebindPerson).toEqual([[2, 21]]);
       release();
       await waitFor(() => expect(buttons.every((b) => !b.disabled)).toBe(true));
     });

@@ -5386,11 +5386,11 @@
       "add": "افزودن مشتری",
       "showArchived": "نمایش بایگانی‌شده‌ها",
       "archivedBadge": "بایگانی‌شده",
-      "empty": "هنوز هیچ لینکی وجود ندارد",
+      "empty": "هنوز هیچ مشتری‌ای وجود ندارد",
       "loadError": "بارگذاری فهرست ناموفق بود",
       "referrerNone": "—",
       "totals": {
-        "links": "لینک‌ها",
+        "links": "مشتریان",
         "income": "قابل دریافت",
         "costs": "سرورها",
         "margin": "حاشیه سود",
@@ -5402,7 +5402,7 @@
         "add": "افزودن"
       },
       "columns": {
-        "people": "افراد و لینک",
+        "people": "مشتری و افراد",
         "server": "سرور",
         "activity": "فعالیت",
         "payment": "پرداخت"
@@ -5425,7 +5425,8 @@
           "DISABLED": "در پنل غیرفعال است",
           "EXPIRED": "در پنل منقضی شده",
           "LIMITED": "در پنل محدود شده"
-        }
+        },
+        "noLink": "لینک داده نشده"
       },
       "detail": {
         "recordPayment": "ثبت پرداخت",
@@ -5449,7 +5450,7 @@
         "panelUser": "کاربر پنل",
         "price": "قیمت",
         "perPeriod": "{{value}} برای {{n}} ماه",
-        "loadError": "بارگذاری لینک ممکن نشد",
+        "loadError": "بارگذاری مشتری ممکن نشد",
         "paidTo": "پرداخت‌شده تا",
         "previousPaidUntil": "قبلاً تا {{date}}",
         "unknownDevice": "دستگاه"
@@ -5462,23 +5463,24 @@
         "note": "توضیح"
       },
       "errors": {
-        "link_is_free": "لینک رایگان پرداخت ندارد",
+        "link_is_free": "مشتری رایگان پرداخت ندارد",
         "not_last_payment": "فقط آخرین پرداخت قابل حذف است",
         "panel_unavailable": "پنل در دسترس نیست، بعداً تلاش کنید",
         "panel_user_not_found": "کاربر در پنل پیدا نشد",
-        "link_exists": "برای این کاربر لینک از قبل وجود دارد",
-        "referrer_not_found": "معرف پیدا نشد"
+        "link_exists": "این کاربر پنل از قبل به فرد دیگری متصل است",
+        "referrer_not_found": "معرف پیدا نشد",
+        "person_has_no_link": "فرد به پنل متصل نیست",
+        "person_not_found": "فرد نزد این مشتری پیدا نشد"
       },
       "form": {
         "createTitle": "مشتری جدید",
         "editTitle": "ویرایش مشتری",
-        "panelUsername": "نام کاربری در پنل",
         "location": "مکان",
         "server": "سرور",
         "exitIp": "IP خروجی",
         "referrer": "معرف",
         "noReferrer": "بدون معرف",
-        "isFree": "لینک رایگان",
+        "isFree": "مشتری رایگان",
         "price": "مبلغ هر دوره، ₽",
         "period": "دوره (ماه)",
         "paidUntil": "پرداخت‌شده تا",
@@ -5494,7 +5496,10 @@
         "personNameRequired": "نام این مخاطب را وارد کنید",
         "invalidAmount": "مبلغ را به روبل وارد کنید، مثلاً 3000 یا 1500.50",
         "invalidPeriod": "دوره تعداد صحیح ماه است، حداقل ۱",
-        "priceRequired": "مبلغ دوره را وارد کنید"
+        "priceRequired": "مبلغ دوره را وارد کنید",
+        "personPanelUsername": "نام کاربری در پنل",
+        "panelUsernameInvalid": "فقط حروف لاتین، ارقام، «_» و «-»",
+        "panelUsernameDuplicate": "این نام کاربری پنل برای فرد دیگری تعیین شده است"
       },
       "perPeriod": "{{value}} / {{n}} ماه",
       "rebind": {
@@ -5502,7 +5507,7 @@
         "action": "اتصال مجدد",
         "actionCard": "اتصال مجدد به پنل",
         "hint": "اگر کاربر پنل با همان نام دوباره ساخته شده است",
-        "done": "پیوند دوباره متصل شد",
+        "done": "فرد دوباره متصل شد",
         "unchanged": "کاربر پنل همان است و نیازی به اتصال مجدد نبود",
         "open": "باز کردن کارت"
       }

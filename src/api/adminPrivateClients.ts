@@ -2,11 +2,6 @@ import apiClient from './client';
 
 export type PaymentState = 'free' | 'paid' | 'overdue' | 'unset';
 
-export interface PrivateClientPerson {
-  name: string;
-  contact: string | null;
-}
-
 export interface PrivateClientActivity {
   panel_status: string;
   online_at: string | null;
@@ -15,6 +10,27 @@ export interface PrivateClientActivity {
   bytes_7d: number;
   bytes_30d: number;
   devices_count: number;
+}
+
+export interface PrivateClientDevice {
+  platform: string | null;
+  model: string | null;
+  updated_at: string | null;
+}
+
+export interface PrivateClientPerson {
+  id: number;
+  name: string;
+  contact: string | null;
+  has_link: boolean;
+  activity: PrivateClientActivity | null;
+  silent_days: number | null;
+  // only for the owner (can_edit)
+  panel_user_id?: number | null;
+  panel_username?: string | null;
+  // only in the detail
+  daily?: { date: string; bytes: number }[];
+  devices?: PrivateClientDevice[];
 }
 
 export interface PrivateClientLink {
@@ -32,12 +48,10 @@ export interface PrivateClientLink {
     days_left: number | null;
     days_overdue: number | null;
   };
-  activity: PrivateClientActivity | null;
+  // the client is silent: every linked person is
   silent_days: number | null;
   archived: boolean;
   // only for the owner (can_edit)
-  panel_user_id?: number;
-  panel_username?: string;
   referrer?: { user_id: number; name: string } | null;
   monthly_cost_kopeks?: number | null;
   note?: string | null;
@@ -70,19 +84,19 @@ export interface PrivateClientPayment {
 }
 
 export interface PrivateClientDetail extends PrivateClientLink {
-  daily: { date: string; bytes: number }[];
-  devices: {
-    platform: string | null;
-    model: string | null;
-    updated_at: string | null;
-  }[];
   payments: PrivateClientPayment[];
   suggested_paid_until?: string | null;
   can_edit: boolean;
 }
 
+export interface PrivateClientPersonInput {
+  id?: number;
+  name: string;
+  contact: string | null;
+  panel_username: string | null;
+}
+
 export interface PrivateClientLinkInput {
-  panel_username: string;
   location: string;
   server: string;
   exit_ip: string | null;
@@ -93,7 +107,7 @@ export interface PrivateClientLinkInput {
   paid_until: string | null;
   monthly_cost_kopeks: number | null;
   note: string | null;
-  people: PrivateClientPerson[];
+  people: PrivateClientPersonInput[];
 }
 
 export interface PrivateClientPaymentInput {
@@ -153,14 +167,16 @@ export const adminPrivateClientsApi = {
     return response.data;
   },
 
-  rebind: async (id: number): Promise<PrivateClientDetail> => {
-    const response = await apiClient.post<PrivateClientDetail>(`${BASE}/${id}/rebind`);
+  rebindPerson: async (linkId: number, personId: number): Promise<PrivateClientDetail> => {
+    const response = await apiClient.post<PrivateClientDetail>(
+      `${BASE}/${linkId}/people/${personId}/rebind`,
+    );
     return response.data;
   },
 
   candidates: async (): Promise<{
     items: { panel_user_id: number; username: string }[];
-    recreated: { link_id: number; panel_user_id: number; username: string }[];
+    recreated?: { link_id: number; person_id: number; panel_user_id: number; username: string }[];
     panel_available: boolean;
   }> => {
     const response = await apiClient.get(`${BASE}/candidates`);

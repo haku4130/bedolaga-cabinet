@@ -2,9 +2,17 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { adminPrivateClientsApi, type PrivateClientLink } from '@/api/adminPrivateClients';
+import {
+  adminPrivateClientsApi,
+  type PrivateClientLink,
+  type PrivateClientPerson,
+} from '@/api/adminPrivateClients';
 import { AdminBackButton } from '@/components/admin';
-import { ActivityLine, PaymentBadge } from '@/components/admin/privateClients/StatusBadges';
+import {
+  ClientSilentBadge,
+  PaymentBadge,
+  PersonActivityLine,
+} from '@/components/admin/privateClients/StatusBadges';
 import { formatRub } from '@/components/admin/privateClients/format';
 import { privateClientErrorMessage } from '@/components/admin/privateClients/errors';
 import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
@@ -42,13 +50,13 @@ export default function AdminPrivateClients() {
   });
 
   const rebindMutation = useMutation({
-    mutationFn: ({ linkId }: { linkId: number; panelUserId: number }) =>
-      adminPrivateClientsApi.rebind(linkId),
-    onSuccess: (saved, { linkId, panelUserId }) => {
+    mutationFn: ({ linkId, personId }: { linkId: number; personId: number; panelUserId: number }) =>
+      adminPrivateClientsApi.rebindPerson(linkId, personId),
+    onSuccess: (saved, { linkId, personId, panelUserId }) => {
       queryClient.setQueryData(['admin-private-client', linkId], saved);
       queryClient.invalidateQueries({ queryKey: ['admin-private-clients'] });
       queryClient.invalidateQueries({ queryKey: ['admin-private-client', linkId] });
-      if (saved.panel_user_id === panelUserId)
+      if (saved.people.find((p) => p.id === personId)?.panel_user_id === panelUserId)
         notify.success(t('admin.privateClients.rebind.done'));
       else notify.info(t('admin.privateClients.rebind.unchanged'));
     },
@@ -65,7 +73,21 @@ export default function AdminPrivateClients() {
     });
   const peopleText = (link: PrivateClientLink) => link.people.map((p) => p.name).join(', ');
   const ownerLine = (link: PrivateClientLink) =>
-    `${link.panel_username ?? ''} · ${link.referrer?.name ?? t('admin.privateClients.referrerNone')}`;
+    link.referrer?.name ?? t('admin.privateClients.referrerNone');
+  const activityList = (link: PrivateClientLink) => (
+    <div className="space-y-1">
+      <ClientSilentBadge link={link} />
+      {link.people.map((person: PrivateClientPerson) => (
+        <div key={person.id} className="min-w-0">
+          <div className="break-words text-xs text-dark-200">{person.name}</div>
+          {canEdit && person.panel_username && (
+            <div className="break-words text-xs text-dark-400">{person.panel_username}</div>
+          )}
+          <PersonActivityLine person={person} />
+        </div>
+      ))}
+    </div>
+  );
 
   if (isLoading) {
     return (
@@ -145,7 +167,7 @@ export default function AdminPrivateClients() {
               <ul className="mt-2 space-y-1">
                 {recreated.map((entry) => (
                   <li
-                    key={entry.link_id}
+                    key={`${entry.link_id}-${entry.person_id}`}
                     className="flex flex-col gap-2 text-sm text-dark-200 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
                     <span className="min-w-0 truncate font-mono">{entry.username}</span>
@@ -163,6 +185,7 @@ export default function AdminPrivateClients() {
                         onClick={() =>
                           rebindMutation.mutate({
                             linkId: entry.link_id,
+                            personId: entry.person_id,
                             panelUserId: entry.panel_user_id,
                           })
                         }
@@ -233,7 +256,7 @@ export default function AdminPrivateClients() {
                         {link.location} · {link.server}
                         {link.archived && ` · ${t('admin.privateClients.archivedBadge')}`}
                       </div>
-                      <ActivityLine link={link} />
+                      {activityList(link)}
                     </Link>
                   </li>
                 ))}
@@ -279,9 +302,7 @@ export default function AdminPrivateClients() {
                             </span>
                           )}
                         </td>
-                        <td className="py-2 pr-3">
-                          <ActivityLine link={link} />
-                        </td>
+                        <td className="py-2 pr-3">{activityList(link)}</td>
                         <td className="py-2 pr-3">
                           <PaymentBadge link={link} />
                           {!link.is_free && (

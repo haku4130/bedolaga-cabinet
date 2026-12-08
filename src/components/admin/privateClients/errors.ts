@@ -9,6 +9,8 @@ const KNOWN_CODES = [
   'panel_user_not_found',
   'link_exists',
   'referrer_not_found',
+  'person_has_no_link',
+  'person_not_found',
 ];
 
 function errorCode(err: unknown): string | null {

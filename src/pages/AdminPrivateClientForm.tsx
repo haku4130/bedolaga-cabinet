@@ -22,14 +22,18 @@ const LIST = '/admin/private-clients';
 
 interface PersonRow {
   key: number;
+  id?: number;
   name: string;
   contact: string;
+  panelUsername: string;
 }
 
+const PANEL_USERNAME = /^[A-Za-z0-9_-]*$/;
+
 let rowKey = 0;
-const newRow = (name = '', contact = ''): PersonRow => {
+const newRow = (init: Partial<Omit<PersonRow, 'key'>> = {}): PersonRow => {
   rowKey += 1;
-  return { key: rowKey, name, contact };
+  return { key: rowKey, name: '', contact: '', panelUsername: '', ...init };
 };
 
 const orNull = (value: string) => value.trim() || null;
@@ -47,7 +51,6 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const queryClient = useQueryClient();
   const isEdit = linkId !== null;
 
-  const [panelUsername, setPanelUsername] = useState(initial?.panel_username ?? presetUsername);
   const [location, setLocation] = useState(initial?.location ?? '');
   const [server, setServer] = useState(initial?.server ?? '');
   const [exitIp, setExitIp] = useState(initial?.exit_ip ?? '');
@@ -65,8 +68,15 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const [note, setNote] = useState(initial?.note ?? '');
   const [people, setPeople] = useState<PersonRow[]>(() =>
     initial?.people.length
-      ? initial.people.map((p) => newRow(p.name, p.contact ?? ''))
-      : [newRow()],
+      ? initial.people.map((p) =>
+          newRow({
+            id: p.id,
+            name: p.name,
+            contact: p.contact ?? '',
+            panelUsername: p.panel_username ?? '',
+          }),
+        )
+      : [newRow({ panelUsername: presetUsername })],
   );
 
   const { data: candidates } = useQuery({
@@ -86,11 +96,17 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const priceInvalid = !isFree && (priceEmpty ? priceTouched : priceKopeks === null);
   const costInvalid = cost.trim() !== '' && costKopeks === null;
   const periodInvalid = periodMonths < 1;
+  const panelNames = people.map((p) => p.panelUsername.trim());
+  const panelInvalid = (index: number) => !PANEL_USERNAME.test(panelNames[index]);
+  const panelDuplicate = (index: number) =>
+    panelNames[index] !== '' && panelNames.filter((name) => name === panelNames[index]).length > 1;
   const peopleValid =
     people.some((p) => p.name.trim() !== '') &&
-    people.every((p) => p.name.trim() !== '' || p.contact.trim() === '');
+    people.every(
+      (p) => p.name.trim() !== '' || (p.contact.trim() === '' && p.panelUsername.trim() === ''),
+    ) &&
+    people.every((_, index) => !panelInvalid(index) && !panelDuplicate(index));
   const valid =
-    panelUsername.trim() !== '' &&
     location.trim() !== '' &&
     server.trim() !== '' &&
     peopleValid &&
@@ -100,7 +116,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
 
   const mutation = useMutation({
     mutationFn: () => {
-      const body: Omit<PrivateClientLinkInput, 'panel_username'> = {
+      const body: PrivateClientLinkInput = {
         location: location.trim(),
         server: server.trim(),
         exit_ip: orNull(exitIp),
@@ -113,17 +129,16 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
         note: orNull(note),
         people: people
           .filter((p) => p.name.trim() !== '')
-          .map((p) => ({ name: p.name.trim(), contact: orNull(p.contact) })),
+          .map((p) => ({
+            ...(p.id !== undefined && { id: p.id }),
+            name: p.name.trim(),
+            contact: orNull(p.contact),
+            panel_username: orNull(p.panelUsername),
+          })),
       };
-      const username = panelUsername.trim();
-      // бэк резолвит пользователя панели при смене имени и отвечает 503, если панель лежит
-      if (isEdit) {
-        return adminPrivateClientsApi.update(
-          linkId,
-          username === initial?.panel_username ? body : { ...body, panel_username: username },
-        );
-      }
-      return adminPrivateClientsApi.create({ ...body, panel_username: username });
+      return isEdit
+        ? adminPrivateClientsApi.update(linkId, body)
+        : adminPrivateClientsApi.create(body);
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(['admin-private-client', saved.id], saved);
@@ -163,25 +178,6 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
           if (valid && !mutation.isPending) mutation.mutate();
         }}
       >
-        <div>
-          <label htmlFor="pc-panel-username" className="label">
-            {label('panelUsername')}
-          </label>
-          <input
-            id="pc-panel-username"
-            className="input"
-            list="pc-candidates"
-            autoComplete="off"
-            value={panelUsername}
-            onChange={(event) => setPanelUsername(event.target.value)}
-          />
-          <datalist id="pc-candidates">
-            {(candidates?.items ?? []).map((c) => (
-              <option key={c.panel_user_id} value={c.username} />
-            ))}
-          </datalist>
-        </div>
-
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="pc-location" className="label">
@@ -325,28 +321,46 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
 
         <fieldset className="space-y-2">
           <legend className="label">{label('people')}</legend>
-          {people.map((person) => {
+          <datalist id="pc-candidates">
+            {(candidates?.items ?? []).map((c) => (
+              <option key={c.panel_user_id} value={c.username} />
+            ))}
+          </datalist>
+          {people.map((person, index) => {
             const nameMissing = person.name.trim() === '' && person.contact.trim() !== '';
+            const panelBad = panelInvalid(index) || panelDuplicate(index);
             return (
               <div key={person.key}>
-                <div className="flex items-center gap-2">
-                  <input
-                    className={
-                      nameMissing ? 'input input-error min-w-0 flex-1' : 'input min-w-0 flex-1'
-                    }
-                    aria-label={label('personName')}
-                    aria-invalid={nameMissing || undefined}
-                    placeholder={label('personName')}
-                    value={person.name}
-                    onChange={(event) => setPerson(person.key, { name: event.target.value })}
-                  />
-                  <input
-                    className="input min-w-0 flex-1"
-                    aria-label={label('personContact')}
-                    placeholder={label('personContact')}
-                    value={person.contact}
-                    onChange={(event) => setPerson(person.key, { contact: event.target.value })}
-                  />
+                <div className="flex items-start gap-2">
+                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
+                    <input
+                      className={nameMissing ? 'input input-error min-w-0' : 'input min-w-0'}
+                      aria-label={label('personName')}
+                      aria-invalid={nameMissing || undefined}
+                      placeholder={label('personName')}
+                      value={person.name}
+                      onChange={(event) => setPerson(person.key, { name: event.target.value })}
+                    />
+                    <input
+                      className="input min-w-0"
+                      aria-label={label('personContact')}
+                      placeholder={label('personContact')}
+                      value={person.contact}
+                      onChange={(event) => setPerson(person.key, { contact: event.target.value })}
+                    />
+                    <input
+                      className={panelBad ? 'input input-error min-w-0' : 'input min-w-0'}
+                      aria-label={label('personPanelUsername')}
+                      aria-invalid={panelBad || undefined}
+                      placeholder={label('personPanelUsername')}
+                      list="pc-candidates"
+                      autoComplete="off"
+                      value={person.panelUsername}
+                      onChange={(event) =>
+                        setPerson(person.key, { panelUsername: event.target.value })
+                      }
+                    />
+                  </div>
                   {people.length > 1 && (
                     <button
                       type="button"
@@ -360,6 +374,16 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                 </div>
                 {nameMissing && (
                   <p className="mt-1 text-xs text-error-400">{label('personNameRequired')}</p>
+                )}
+                {panelInvalid(index) && (
+                  <p className="mt-1 break-words text-xs text-error-400">
+                    {label('panelUsernameInvalid')}
+                  </p>
+                )}
+                {panelDuplicate(index) && (
+                  <p className="mt-1 break-words text-xs text-error-400">
+                    {label('panelUsernameDuplicate')}
+                  </p>
                 )}
               </div>
             );

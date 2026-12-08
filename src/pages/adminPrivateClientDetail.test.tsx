@@ -5,8 +5,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
 import type {
+  PrivateClientActivity,
   PrivateClientDetail,
   PrivateClientPayment,
+  PrivateClientPerson,
   PrivateClientPaymentInput,
 } from '@/api/adminPrivateClients';
 
@@ -73,9 +75,57 @@ const pay = (id: number, isLast: boolean): PrivateClientPayment => ({
   is_last: isLast,
 });
 
+const activityOf = (overrides: Partial<PrivateClientActivity> = {}): PrivateClientActivity => ({
+  panel_status: 'ACTIVE',
+  online_at: '2026-12-01T10:00:00Z',
+  first_connected_at: '2026-10-01T10:00:00Z',
+  lifetime_bytes: 5 * 1024 ** 3,
+  bytes_7d: 1024 ** 3,
+  bytes_30d: 3 * 1024 ** 3,
+  devices_count: 1,
+  ...overrides,
+});
+
+const personOf = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson => ({
+  id: 11,
+  name: 'Иван',
+  contact: '@ivan',
+  has_link: true,
+  activity: activityOf(),
+  silent_days: null,
+  daily: [
+    { date: '2026-12-05', bytes: 1024 ** 3 },
+    { date: '2026-12-06', bytes: 2 * 1024 ** 3 },
+  ],
+  devices: [{ platform: 'iOS', model: 'iPhone 15', updated_at: '2026-12-06T10:00:00Z' }],
+  ...overrides,
+});
+
+// the owner's view of a person: the panel binding is present
+const ownerPerson = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson =>
+  personOf({ panel_user_id: 180, panel_username: 'de3_personal', ...overrides });
+
+// a linked person the panel knows nothing about
+const noData = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson =>
+  ownerPerson({ activity: null, daily: [], devices: [], ...overrides });
+
+const unlinked = (overrides: Partial<PrivateClientPerson> = {}): PrivateClientPerson =>
+  personOf({
+    id: 12,
+    name: 'Мария',
+    contact: null,
+    has_link: false,
+    activity: null,
+    daily: [],
+    devices: [],
+    panel_user_id: null,
+    panel_username: null,
+    ...overrides,
+  });
+
 const baseDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail => ({
   id: 1,
-  people: [{ name: 'Иван', contact: '@ivan' }],
+  people: [personOf()],
   location: 'DE',
   server: 'de3',
   exit_ip: '1.2.3.4',
@@ -84,22 +134,8 @@ const baseDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClient
   period_months: 1,
   paid_until: '2026-12-04',
   payment: { state: 'overdue', days_left: null, days_overdue: 3 },
-  activity: {
-    panel_status: 'ACTIVE',
-    online_at: '2026-12-01T10:00:00Z',
-    first_connected_at: '2026-10-01T10:00:00Z',
-    lifetime_bytes: 5 * 1024 ** 3,
-    bytes_7d: 1024 ** 3,
-    bytes_30d: 3 * 1024 ** 3,
-    devices_count: 1,
-  },
   silent_days: null,
   archived: false,
-  daily: [
-    { date: '2026-12-05', bytes: 1024 ** 3 },
-    { date: '2026-12-06', bytes: 2 * 1024 ** 3 },
-  ],
-  devices: [{ platform: 'iOS', model: 'iPhone 15', updated_at: '2026-12-06T10:00:00Z' }],
   payments: [pay(1, true)],
   can_edit: false,
   ...overrides,
@@ -107,8 +143,7 @@ const baseDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClient
 
 const ownerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail =>
   baseDetail({
-    panel_user_id: 180,
-    panel_username: 'de3_personal',
+    people: [ownerPerson()],
     referrer: { user_id: 7, name: 'Пётр' },
     monthly_cost_kopeks: 50_000,
     note: 'секретная заметка',
@@ -126,19 +161,21 @@ const state: {
   hold: Promise<void> | null;
   writeResult: PrivateClientDetail | null;
   freezeRefetch: boolean;
+  writeHold: Promise<void> | null;
 } = {
   detail: ownerDetail(),
   failWith: null,
   hold: null,
   writeResult: null,
   freezeRefetch: false,
+  writeHold: null,
 };
 const calls = {
   addPayment: [] as PrivateClientPaymentInput[],
   deletePayment: [] as number[],
   archive: 0,
   unarchive: 0,
-  rebind: 0,
+  rebindPerson: [] as number[],
   get: 0,
 };
 
@@ -146,9 +183,8 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/adminPrivateClients')>();
   const write = <T,>(record: () => T) => {
     record();
-    return state.failWith
-      ? Promise.reject(state.failWith)
-      : Promise.resolve(state.writeResult ?? state.detail);
+    if (state.failWith) return Promise.reject(state.failWith);
+    return (state.writeHold ?? Promise.resolve()).then(() => state.writeResult ?? state.detail);
   };
   return {
     ...original,
@@ -164,7 +200,8 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
         write(() => calls.deletePayment.push(paymentId)),
       archive: () => write(() => (calls.archive += 1)),
       unarchive: () => write(() => (calls.unarchive += 1)),
-      rebind: () => write(() => (calls.rebind += 1)),
+      rebindPerson: (_linkId: number, personId: number) =>
+        write(() => calls.rebindPerson.push(personId)),
     },
   };
 });
@@ -191,11 +228,12 @@ afterEach(() => {
   state.hold = null;
   state.writeResult = null;
   state.freezeRefetch = false;
+  state.writeHold = null;
   calls.addPayment = [];
   calls.deletePayment = [];
   calls.archive = 0;
   calls.unarchive = 0;
-  calls.rebind = 0;
+  calls.rebindPerson = [];
   calls.get = 0;
   notifications.length = 0;
   confirmations.length = 0;
@@ -335,7 +373,7 @@ describe('карточка частного клиента', () => {
     await waitFor(() => expect(calls.archive).toBe(1));
   });
 
-  it('архивную ссылку можно вернуть', async () => {
+  it('архивного клиента можно вернуть', async () => {
     state.detail = ownerDetail({ archived: true });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Вернуть из архива' }));
@@ -345,7 +383,7 @@ describe('карточка частного клиента', () => {
   });
 
   it('без данных панели карточка открывается', async () => {
-    state.detail = ownerDetail({ activity: null, daily: [], devices: [] });
+    state.detail = ownerDetail({ people: [noData()] });
     await renderPage();
 
     expect(screen.getByText('нет данных активности')).toBeTruthy();
@@ -360,7 +398,7 @@ describe('карточка частного клиента', () => {
     expect(screen.getByText(/iPhone 15/)).toBeTruthy();
   });
 
-  it('у бесплатной ссылки нет записи оплаты', async () => {
+  it('у бесплатного клиента нет записи оплаты', async () => {
     state.detail = ownerDetail({
       is_free: true,
       price_kopeks: 0,
@@ -383,7 +421,7 @@ describe('карточка частного клиента', () => {
   it('последний онлайн показан, если известен', async () => {
     const online = new Date(Date.now() - 3 * 3_600_000).toISOString();
     state.detail = ownerDetail({
-      activity: { ...baseDetail().activity!, online_at: online },
+      people: [ownerPerson({ activity: activityOf({ online_at: online }) })],
     });
     await renderPage();
 
@@ -392,7 +430,9 @@ describe('карточка частного клиента', () => {
 
   it('без онлайна строки «онлайн» нет', async () => {
     state.detail = ownerDetail({
-      activity: { ...baseDetail().activity!, online_at: null, first_connected_at: null },
+      people: [
+        ownerPerson({ activity: activityOf({ online_at: null, first_connected_at: null }) }),
+      ],
     });
     await renderPage();
 
@@ -407,7 +447,7 @@ describe('карточка частного клиента', () => {
     ['SOMETHING_NEW', 'SOMETHING_NEW'],
   ])('статус панели %s — бейдж «%s»', async (status, text) => {
     state.detail = ownerDetail({
-      activity: { ...baseDetail().activity!, panel_status: status },
+      people: [ownerPerson({ activity: activityOf({ panel_status: status }) })],
     });
     await renderPage();
 
@@ -421,7 +461,7 @@ describe('карточка частного клиента', () => {
     expect(screen.queryByText(/(отключён|истёк|лимит) в панели/)).toBeNull();
   });
 
-  it('архивную платную ссылку можно оплатить', async () => {
+  it('архивного платного клиента можно оплатить', async () => {
     state.detail = ownerDetail({ archived: true });
     await renderPage();
 
@@ -474,7 +514,7 @@ describe('карточка частного клиента', () => {
   });
 
   it('без данных панели блок устройств скрыт', async () => {
-    state.detail = ownerDetail({ activity: null, daily: [], devices: [] });
+    state.detail = ownerDetail({ people: [noData()] });
     await renderPage();
 
     expect(screen.queryByText('Устройства')).toBeNull();
@@ -482,7 +522,7 @@ describe('карточка частного клиента', () => {
   });
 
   it('с данными панели и пустым списком — «Устройств нет»', async () => {
-    state.detail = ownerDetail({ devices: [] });
+    state.detail = ownerDetail({ people: [ownerPerson({ devices: [] })] });
     await renderPage();
 
     expect(screen.getByText('Устройств нет')).toBeTruthy();
@@ -533,17 +573,88 @@ describe('карточка частного клиента', () => {
     });
   });
 
+  describe('люди', () => {
+    it('блок на каждого человека со своими устройствами и графиком', async () => {
+      state.detail = ownerDetail({
+        people: [
+          ownerPerson(),
+          ownerPerson({
+            id: 13,
+            name: 'Олег',
+            contact: '@oleg',
+            panel_username: 'de3_personal_c',
+            devices: [
+              { platform: 'Android', model: 'Pixel 8', updated_at: '2026-12-06T10:00:00Z' },
+            ],
+          }),
+        ],
+      });
+      await renderPage();
+
+      expect(screen.getByText(/iPhone 15/)).toBeTruthy();
+      expect(screen.getByText(/Pixel 8/)).toBeTruthy();
+      expect(screen.getAllByText('Трафик за 30 дней')).toHaveLength(2);
+      expect(screen.getAllByText('Устройства')).toHaveLength(2);
+      expect(screen.getByText('de3_personal')).toBeTruthy();
+      expect(screen.getByText('de3_personal_c')).toBeTruthy();
+      expect(screen.getByText('@ivan')).toBeTruthy();
+      expect(screen.getByText('@oleg')).toBeTruthy();
+    });
+
+    it('человек без ссылки: «ссылка не выдана», нет устройств, графика и кнопки', async () => {
+      state.detail = ownerDetail({ people: [ownerPerson(), unlinked()] });
+      await renderPage();
+
+      expect(screen.getByText('Мария')).toBeTruthy();
+      expect(screen.getAllByText('ссылка не выдана')).toHaveLength(1);
+      expect(screen.queryByText('нет данных активности')).toBeNull();
+      expect(screen.getAllByText('Трафик за 30 дней')).toHaveLength(1);
+      expect(screen.getAllByText('Устройства')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Перепривязать к панели' })).toBeNull();
+    });
+
+    it('график не рисуется при пустых daily, но устройства остаются', async () => {
+      state.detail = ownerDetail({ people: [ownerPerson({ daily: [] })] });
+      await renderPage();
+
+      expect(screen.queryByText('Трафик за 30 дней')).toBeNull();
+      expect(screen.getByText(/iPhone 15/)).toBeTruthy();
+    });
+
+    it('приводящий не видит имён в панели и кнопок перепривязки, даже если данные пришли', async () => {
+      state.detail = {
+        ...ownerDetail({ people: [ownerPerson(), noData({ id: 14, name: 'Олег' })] }),
+        can_edit: false,
+      };
+      await renderPage();
+
+      expect(screen.getAllByText('нет данных активности')).toHaveLength(1);
+      expect(screen.queryByText(/de3_personal/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Перепривязать к панели' })).toBeNull();
+      expect(
+        screen.queryByText('Если пользователя панели пересоздали под тем же именем'),
+      ).toBeNull();
+    });
+  });
+
   describe('перепривязка к панели', () => {
     const REBIND = 'Перепривязать к панели';
 
     it('владелец без данных активности видит кнопку и подсказку', async () => {
-      state.detail = ownerDetail({ activity: null });
+      state.detail = ownerDetail({ people: [noData()] });
       await renderPage();
 
       expect(screen.getByRole('button', { name: REBIND })).toBeTruthy();
       expect(
         screen.getByText('Если пользователя панели пересоздали под тем же именем'),
       ).toBeTruthy();
+    });
+
+    it('привязанный без данных активности: владельцу — кнопка перепривязки', async () => {
+      state.detail = ownerDetail({ people: [ownerPerson(), noData({ id: 14, name: 'Олег' })] });
+      await renderPage();
+
+      expect(screen.getAllByRole('button', { name: REBIND })).toHaveLength(1);
     });
 
     it('с данными активности кнопки нет', async () => {
@@ -553,7 +664,7 @@ describe('карточка частного клиента', () => {
     });
 
     it('приводящий кнопки не видит, даже без данных активности', async () => {
-      state.detail = referrerDetail({ activity: null });
+      state.detail = referrerDetail({ people: [personOf({ activity: null })] });
       await renderPage();
 
       expect(screen.getByText('нет данных активности')).toBeTruthy();
@@ -563,34 +674,51 @@ describe('карточка частного клиента', () => {
       ).toBeNull();
     });
 
-    it('клик перепривязывает, карточка берёт ответ без перезапроса', async () => {
-      state.detail = ownerDetail({ activity: null });
-      state.writeResult = ownerDetail({ panel_user_id: 181 });
+    it('перепривязка обновляет карточку из ответа и сообщает итог по panel_user_id человека', async () => {
+      state.detail = ownerDetail({ people: [noData()] });
+      state.writeResult = ownerDetail({ people: [ownerPerson({ panel_user_id: 181 })] });
       const invalidate = await renderPage();
       state.freezeRefetch = true;
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
 
-      await waitFor(() => expect(calls.rebind).toBe(1));
+      await waitFor(() => expect(calls.rebindPerson).toEqual([11]));
       await waitFor(() => expect(screen.queryByRole('button', { name: REBIND })).toBeNull());
       expect(screen.queryByText('нет данных активности')).toBeNull();
-      expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]);
+      expect(notifications).toEqual([{ type: 'success', message: 'Человек перепривязан' }]);
       const keys = invalidate.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
       expect(keys).toContain(JSON.stringify(['admin-private-clients']));
     });
 
-    it('новый идентификатор при activity=null — всё равно успех', async () => {
-      state.detail = ownerDetail({ activity: null });
-      state.writeResult = ownerDetail({ activity: null, panel_user_id: 181 });
+    it('идентификатор другого человека итог не меняет', async () => {
+      state.detail = ownerDetail({
+        people: [noData(), ownerPerson({ id: 14, panel_user_id: 200 })],
+      });
+      state.writeResult = ownerDetail({
+        people: [noData(), ownerPerson({ id: 14, panel_user_id: 201 })],
+      });
       await renderPage();
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
 
       await waitFor(() =>
-        expect(notifications).toEqual([{ type: 'success', message: 'Ссылка перепривязана' }]),
+        expect(notifications).toEqual([
+          { type: 'info', message: 'Пользователь панели тот же, перепривязка не понадобилась' },
+        ]),
+      );
+    });
+
+    it('новый идентификатор при activity=null — всё равно успех', async () => {
+      state.detail = ownerDetail({ people: [noData()] });
+      state.writeResult = ownerDetail({ people: [noData({ panel_user_id: 181 })] });
+      await renderPage();
+      fireEvent.click(screen.getByRole('button', { name: REBIND }));
+
+      await waitFor(() =>
+        expect(notifications).toEqual([{ type: 'success', message: 'Человек перепривязан' }]),
       );
     });
 
     it('тот же идентификатор — нейтральное сообщение, даже если активность пришла', async () => {
-      state.detail = ownerDetail({ activity: null });
+      state.detail = ownerDetail({ people: [noData()] });
       state.writeResult = ownerDetail();
       await renderPage();
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
@@ -602,8 +730,26 @@ describe('карточка частного клиента', () => {
       );
     });
 
+    it('пока идёт перепривязка, кнопки всех людей заблокированы', async () => {
+      state.detail = ownerDetail({ people: [noData(), noData({ id: 14, name: 'Олег' })] });
+      let release: () => void = () => {};
+      state.writeHold = new Promise((resolve) => {
+        release = resolve;
+      });
+      await renderPage();
+      const buttons = screen.getAllByRole('button', { name: REBIND }) as HTMLButtonElement[];
+      expect(buttons).toHaveLength(2);
+      fireEvent.click(buttons[0]);
+
+      await waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
+      fireEvent.click(buttons[1]);
+      expect(calls.rebindPerson).toEqual([11]);
+      release();
+      await waitFor(() => expect(buttons.every((b) => !b.disabled)).toBe(true));
+    });
+
     it('отказ бэкенда показан переведённым текстом', async () => {
-      state.detail = ownerDetail({ activity: null });
+      state.detail = ownerDetail({ people: [noData()] });
       state.failWith = Object.assign(new Error('x'), {
         isAxiosError: true,
         response: { status: 422, data: { detail: 'panel_user_not_found' } },

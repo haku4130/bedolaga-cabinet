@@ -5355,11 +5355,11 @@
       "add": "添加客户",
       "showArchived": "显示已归档",
       "archivedBadge": "已归档",
-      "empty": "暂无链接",
+      "empty": "暂无客户",
       "loadError": "无法加载列表",
       "referrerNone": "—",
       "totals": {
-        "links": "链接",
+        "links": "客户",
         "income": "待收款",
         "costs": "服务器",
         "margin": "利润",
@@ -5371,7 +5371,7 @@
         "add": "添加"
       },
       "columns": {
-        "people": "人员与链接",
+        "people": "客户与人员",
         "server": "服务器",
         "activity": "活动",
         "payment": "付款"
@@ -5394,7 +5394,8 @@
           "DISABLED": "面板中已停用",
           "EXPIRED": "面板中已过期",
           "LIMITED": "面板中已限流"
-        }
+        },
+        "noLink": "未发放链接"
       },
       "detail": {
         "recordPayment": "记录付款",
@@ -5418,7 +5419,7 @@
         "panelUser": "面板用户",
         "price": "价格",
         "perPeriod": "{{value}} / {{n}} 个月",
-        "loadError": "无法加载链接",
+        "loadError": "无法加载客户",
         "paidTo": "已付至",
         "previousPaidUntil": "原为 {{date}}",
         "unknownDevice": "设备"
@@ -5431,23 +5432,24 @@
         "note": "备注说明"
       },
       "errors": {
-        "link_is_free": "免费链接没有付款",
+        "link_is_free": "免费客户没有付款",
         "not_last_payment": "只能删除最后一笔付款",
         "panel_unavailable": "面板不可用，请稍后重试",
         "panel_user_not_found": "面板中未找到该用户",
-        "link_exists": "该用户的链接已存在",
-        "referrer_not_found": "未找到推荐人"
+        "link_exists": "该面板用户已绑定到另一位人员",
+        "referrer_not_found": "未找到推荐人",
+        "person_has_no_link": "该人员未绑定面板",
+        "person_not_found": "该客户下未找到此人员"
       },
       "form": {
         "createTitle": "新客户",
         "editTitle": "编辑客户",
-        "panelUsername": "面板用户名",
         "location": "位置",
         "server": "服务器",
         "exitIp": "出口 IP",
         "referrer": "推荐人",
         "noReferrer": "无推荐人",
-        "isFree": "免费链接",
+        "isFree": "免费客户",
         "price": "每期金额，₽",
         "period": "周期（月）",
         "paidUntil": "已付至",
@@ -5463,7 +5465,10 @@
         "personNameRequired": "请填写此联系人的姓名",
         "invalidAmount": "请输入卢布金额，例如 3000 或 1500.50",
         "invalidPeriod": "周期为整数月，至少 1",
-        "priceRequired": "请填写每期金额"
+        "priceRequired": "请填写每期金额",
+        "personPanelUsername": "面板用户名",
+        "panelUsernameInvalid": "仅限拉丁字母、数字、“_”和“-”",
+        "panelUsernameDuplicate": "该面板用户名已用于另一位人员"
       },
       "perPeriod": "{{value}} / {{n}} 个月",
       "rebind": {
@@ -5471,7 +5476,7 @@
         "action": "重新绑定",
         "actionCard": "重新绑定到面板",
         "hint": "如果面板用户以相同的名称被重新创建",
-        "done": "链接已重新绑定",
+        "done": "人员已重新绑定",
         "unchanged": "面板用户未变，无需重新绑定",
         "open": "打开卡片"
       }

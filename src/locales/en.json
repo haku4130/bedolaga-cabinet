@@ -5669,11 +5669,11 @@
       "add": "Add client",
       "showArchived": "Show archived",
       "archivedBadge": "archived",
-      "empty": "No links yet",
+      "empty": "No clients yet",
       "loadError": "Failed to load the list",
       "referrerNone": "—",
       "totals": {
-        "links": "Links",
+        "links": "Clients",
         "income": "To receive",
         "costs": "Servers",
         "margin": "Margin",
@@ -5685,7 +5685,7 @@
         "add": "Add"
       },
       "columns": {
-        "people": "People and link",
+        "people": "Client and people",
         "server": "Server",
         "activity": "Activity",
         "payment": "Payment"
@@ -5708,7 +5708,8 @@
           "DISABLED": "disabled in panel",
           "EXPIRED": "expired in panel",
           "LIMITED": "limited in panel"
-        }
+        },
+        "noLink": "no link issued"
       },
       "detail": {
         "recordPayment": "Record payment",
@@ -5732,7 +5733,7 @@
         "panelUser": "Panel user",
         "price": "Price",
         "perPeriod": "{{value}} for {{n}} mo.",
-        "loadError": "Could not load the link",
+        "loadError": "Could not load the client",
         "paidTo": "Paid until",
         "previousPaidUntil": "was until {{date}}",
         "unknownDevice": "Device"
@@ -5745,23 +5746,24 @@
         "note": "Comment"
       },
       "errors": {
-        "link_is_free": "A free link has no payments",
+        "link_is_free": "A free client has no payments",
         "not_last_payment": "Only the last payment can be deleted",
         "panel_unavailable": "The panel is unavailable, try again later",
         "panel_user_not_found": "User not found in the panel",
-        "link_exists": "A link for this user already exists",
-        "referrer_not_found": "Referrer not found"
+        "link_exists": "This panel user is already linked to another person",
+        "referrer_not_found": "Referrer not found",
+        "person_has_no_link": "The person has no panel link",
+        "person_not_found": "Person not found for this client"
       },
       "form": {
         "createTitle": "New client",
         "editTitle": "Edit client",
-        "panelUsername": "Panel username",
         "location": "Location",
         "server": "Server",
         "exitIp": "Exit IP",
         "referrer": "Referrer",
         "noReferrer": "No referrer",
-        "isFree": "Free link",
+        "isFree": "Free client",
         "price": "Amount per period, ₽",
         "period": "Period, months",
         "paidUntil": "Paid until",
@@ -5777,7 +5779,10 @@
         "personNameRequired": "Enter a name for this contact",
         "invalidAmount": "Enter an amount in rubles, e.g. 3000 or 1500.50",
         "invalidPeriod": "Period is a whole number of months, at least 1",
-        "priceRequired": "Enter the price for the period"
+        "priceRequired": "Enter the price for the period",
+        "personPanelUsername": "Panel username",
+        "panelUsernameInvalid": "Latin letters, digits, \"_\" and \"-\" only",
+        "panelUsernameDuplicate": "This panel username is already set for another person"
       },
       "perPeriod": "{{value}} / {{n}} mo.",
       "rebind": {
@@ -5785,7 +5790,7 @@
         "action": "Rebind",
         "actionCard": "Rebind to panel",
         "hint": "If the panel user was re-created under the same name",
-        "done": "Link rebound",
+        "done": "Person rebound",
         "unchanged": "The panel user is the same, no rebind was needed",
         "open": "Open card"
       }

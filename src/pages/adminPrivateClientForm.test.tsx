@@ -43,7 +43,18 @@ vi.mock('@/platform', async (importOriginal) => {
 
 const ownerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClientDetail => ({
   id: 5,
-  people: [{ name: 'Иван', contact: '@ivan' }],
+  people: [
+    {
+      id: 11,
+      name: 'Иван',
+      contact: '@ivan',
+      has_link: true,
+      activity: null,
+      silent_days: null,
+      panel_user_id: 180,
+      panel_username: 'de3_personal',
+    },
+  ],
   location: 'DE',
   server: 'de3',
   exit_ip: '1.2.3.4',
@@ -52,14 +63,9 @@ const ownerDetail = (overrides: Partial<PrivateClientDetail> = {}): PrivateClien
   period_months: 3,
   paid_until: '2026-12-04',
   payment: { state: 'paid', days_left: 5, days_overdue: null },
-  activity: null,
   silent_days: null,
   archived: false,
-  daily: [],
-  devices: [],
   payments: [],
-  panel_user_id: 180,
-  panel_username: 'de3_personal',
   referrer: { user_id: 7, name: 'Пётр' },
   monthly_cost_kopeks: 50_000,
   note: 'заметка',
@@ -163,6 +169,8 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const typeNth = (label: string, index: number, value: string) =>
   fireEvent.change(screen.getAllByLabelText(label)[index], { target: { value } });
+const panelInput = (index = 0) =>
+  screen.getAllByLabelText('Имя в панели')[index] as HTMLInputElement;
 const saveButton = () => screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
 
 function fillRequired() {
@@ -173,11 +181,9 @@ function fillRequired() {
 }
 
 describe('форма частного клиента', () => {
-  it('создаёт ссылку: копейки, null вместо пустого, люди по порядку', async () => {
+  it('создаёт клиента: имя в панели у человека, null вместо пустого', async () => {
     const invalidate = await renderPage('/admin/private-clients/create?username=uk1_personal_b');
-    expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-      'uk1_personal_b',
-    );
+    expect(panelInput().value).toBe('uk1_personal_b');
     fillRequired();
     fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
     typeNth('Имя', 1, 'Клиент 2');
@@ -185,7 +191,6 @@ describe('форма частного клиента', () => {
 
     await waitFor(() => expect(calls.create).toHaveLength(1));
     expect(calls.create[0]).toMatchObject({
-      panel_username: 'uk1_personal_b',
       location: 'Британия',
       server: 'uk1 · через spb1',
       price_kopeks: 300_000,
@@ -196,11 +201,12 @@ describe('форма частного клиента', () => {
       is_free: false,
       period_months: 1,
       paid_until: null,
-      people: [
-        { name: 'Клиент 1', contact: null },
-        { name: 'Клиент 2', contact: null },
-      ],
     });
+    expect(calls.create[0].people).toEqual([
+      { name: 'Клиент 1', contact: null, panel_username: 'uk1_personal_b' },
+      { name: 'Клиент 2', contact: null, panel_username: null },
+    ]);
+    expect(calls.create[0]).not.toHaveProperty('panel_username');
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/42'),
     );
@@ -209,12 +215,12 @@ describe('форма частного клиента', () => {
     expect(keys).toContain(JSON.stringify(['admin-private-client', 42]));
   });
 
-  it('бесплатная ссылка скрывает деньги и шлёт нули', async () => {
+  it('бесплатный клиент скрывает деньги и шлёт нули', async () => {
     await renderPage('/admin/private-clients/create?username=x');
     type('Локация', 'DE');
     type('Сервер', 'de3');
     type('Имя', 'Клиент');
-    fireEvent.click(screen.getByRole('switch', { name: 'Бесплатная ссылка' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Бесплатный клиент' }));
 
     expect(screen.queryByLabelText('Сумма за период, ₽')).toBeNull();
     expect(screen.queryByLabelText('Период, мес.')).toBeNull();
@@ -265,11 +271,7 @@ describe('форма частного клиента', () => {
 
   it('правка подставляет текущие значения и шлёт PATCH', async () => {
     const invalidate = await renderPage('/admin/private-clients/5/edit');
-    await waitFor(() =>
-      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-        'de3_personal',
-      ),
-    );
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
     expect((screen.getByLabelText('Сумма за период, ₽') as HTMLInputElement).value).toBe('1500,5');
     expect((screen.getByLabelText('Расход в месяц, ₽') as HTMLInputElement).value).toBe('500');
     expect((screen.getByLabelText('Период, мес.') as HTMLInputElement).value).toBe('3');
@@ -291,7 +293,7 @@ describe('форма частного клиента', () => {
       paid_until: '2026-12-04',
       monthly_cost_kopeks: 50_000,
       note: null,
-      people: [{ name: 'Иван', contact: '@ivan' }],
+      people: [{ id: 11, name: 'Иван', contact: '@ivan', panel_username: 'de3_personal' }],
     });
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/5'),
@@ -300,27 +302,97 @@ describe('форма частного клиента', () => {
     expect(keys).toContain(JSON.stringify(['admin-private-client', 5]));
   });
 
-  it('правка с новым именем в панели шлёт panel_username', async () => {
+  it('правка с новым именем в панели шлёт его у человека', async () => {
     await renderPage('/admin/private-clients/5/edit');
-    await waitFor(() =>
-      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-        'de3_personal',
-      ),
-    );
-    type('Имя в панели', '  de3_other ');
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
+    fireEvent.change(panelInput(), { target: { value: '  de3_other ' } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(calls.update).toHaveLength(1));
-    expect(calls.update[0].body.panel_username).toBe('de3_other');
+    expect(calls.update[0].body.people?.[0].panel_username).toBe('de3_other');
+    expect(calls.update[0].body).not.toHaveProperty('panel_username');
+  });
+
+  it('?username= подставляется первому человеку', async () => {
+    await renderPage('/admin/private-clients/create?username=uk1_personal_b');
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+
+    expect(screen.getAllByLabelText('Имя в панели')).toHaveLength(2);
+    expect(panelInput(0).value).toBe('uk1_personal_b');
+    expect(panelInput(1).value).toBe('');
+    expect((screen.getAllByLabelText('Имя')[0] as HTMLInputElement).value).toBe('');
+  });
+
+  it('правка сохраняет id людей, новый без id, удалённый отсутствует', async () => {
+    state.detail = ownerDetail({
+      people: [
+        { ...ownerDetail().people[0] },
+        { ...ownerDetail().people[0], id: 12, name: 'Анна', contact: null, panel_username: 'b' },
+        { ...ownerDetail().people[0], id: 13, name: 'Олег', contact: null, panel_username: 'c' },
+      ],
+    });
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Убрать человека' })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+    typeNth('Имя', 2, 'Новый');
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(calls.update).toHaveLength(1));
+    const people = calls.update[0].body.people ?? [];
+    expect(people).toEqual([
+      { id: 11, name: 'Иван', contact: '@ivan', panel_username: 'de3_personal' },
+      { id: 13, name: 'Олег', contact: null, panel_username: 'c' },
+      { name: 'Новый', contact: null, panel_username: null },
+    ]);
+    expect('id' in people[2]).toBe(false);
+  });
+
+  it('стёртое имя в панели уходит как null', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
+    fireEvent.change(panelInput(), { target: { value: '  ' } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(calls.update).toHaveLength(1));
+    expect(calls.update[0].body.people).toEqual([
+      { id: 11, name: 'Иван', contact: '@ivan', panel_username: null },
+    ]);
+  });
+
+  it.each(['a b', 'имя', '../x'])('имя в панели «%s» блокирует отправку', async (value) => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fillRequired();
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.change(panelInput(), { target: { value } });
+
+    expect(saveButton().disabled).toBe(true);
+    expect(panelInput().className).toContain('input-error');
+    expect(screen.getByText(/Только латинские буквы, цифры, «_» и «-»/)).toBeTruthy();
+    fireEvent.click(saveButton());
+    expect(calls.create).toHaveLength(0);
+  });
+
+  it('одно имя в панели у двух людей блокирует отправку', async () => {
+    await renderPage('/admin/private-clients/create?username=same_user');
+    fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+    typeNth('Имя', 1, 'Клиент 2');
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.change(panelInput(1), { target: { value: 'same_user' } });
+
+    expect(saveButton().disabled).toBe(true);
+    expect(panelInput(0).className).toContain('input-error');
+    expect(panelInput(1).className).toContain('input-error');
+    expect(screen.getAllByText('Это имя в панели уже указано у другого человека')).toHaveLength(2);
+
+    fireEvent.change(panelInput(1), { target: { value: 'other' } });
+    expect(saveButton().disabled).toBe(false);
   });
 
   it('«Сбросить» возвращает срок оплаты в null', async () => {
     await renderPage('/admin/private-clients/5/edit');
-    await waitFor(() =>
-      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-        'de3_personal',
-      ),
-    );
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
     fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
     expect(screen.queryByRole('button', { name: 'Сбросить' })).toBeNull();
     fireEvent.click(saveButton());
@@ -402,11 +474,7 @@ describe('форма частного клиента', () => {
 
   it('после сохранения свежая карточка кладётся в кэш', async () => {
     await renderPage('/admin/private-clients/5/edit');
-    await waitFor(() =>
-      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-        'de3_personal',
-      ),
-    );
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
     fireEvent.click(saveButton());
 
     await waitFor(() =>
@@ -417,11 +485,7 @@ describe('форма частного клиента', () => {
 
   it('«Отмена» в правке ведёт на карточку, в создании на список', async () => {
     await renderPage('/admin/private-clients/5/edit');
-    await waitFor(() =>
-      expect((screen.getByLabelText('Имя в панели') as HTMLInputElement).value).toBe(
-        'de3_personal',
-      ),
-    );
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/5');
     cleanup();
@@ -463,7 +527,7 @@ describe('форма частного клиента', () => {
     await waitFor(() => expect(notifications).toHaveLength(1));
     expect(notifications[0]).toMatchObject({
       type: 'error',
-      message: 'Для этого пользователя ссылка уже заведена',
+      message: 'Этот пользователь панели уже привязан к другому человеку',
     });
     expect(screen.getByTestId('where').textContent).toBe('/admin/private-clients/create');
   });
