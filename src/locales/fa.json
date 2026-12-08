@@ -5499,7 +5499,8 @@
         "priceRequired": "مبلغ دوره را وارد کنید",
         "personPanelUsername": "نام کاربری در پنل",
         "panelUsernameInvalid": "فقط حروف لاتین، ارقام، «_» و «-»",
-        "panelUsernameDuplicate": "این نام کاربری پنل برای فرد دیگری تعیین شده است"
+        "panelUsernameDuplicate": "این نام کاربری پنل برای فرد دیگری تعیین شده است",
+        "personNameRequiredForLink": "نام فردی را که این لینک برای اوست وارد کنید"
       },
       "perPeriod": "{{value}} / {{n}} ماه",
       "rebind": {

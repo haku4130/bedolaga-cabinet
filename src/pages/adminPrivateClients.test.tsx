@@ -492,6 +492,26 @@ describe('список частных клиентов', () => {
       expect(screen.getAllByText('sg1_personal_a').length).toBeGreaterThan(0);
     });
 
+    it('в плашке видно имя человека, если клиент в списке, иначе только имя в панели', async () => {
+      state.candidates = {
+        items: [],
+        recreated: [
+          ...recreated,
+          { link_id: 99, person_id: 91, panel_user_id: 195, username: 'arch_personal' },
+        ],
+        panel_available: true,
+      };
+      await renderPage();
+      await screen.findByText('Пересозданы в панели');
+
+      const rows = screen.getByText('Пересозданы в панели').parentElement!.querySelectorAll('li');
+      expect(rows).toHaveLength(2);
+      expect(rows[0].textContent).toContain('Анна');
+      expect(rows[0].textContent).toContain('sg1_personal_a');
+      expect(rows[1].textContent).toContain('arch_personal');
+      expect(rows[1].textContent).not.toContain('·');
+    });
+
     it('в блоке «Не заведены в учёт» только items, без пересозданных', async () => {
       state.candidates = {
         items: [{ panel_user_id: 181, username: 'uk1_personal_b' }],

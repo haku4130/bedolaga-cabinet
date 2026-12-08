@@ -175,7 +175,7 @@ const calls = {
   deletePayment: [] as number[],
   archive: 0,
   unarchive: 0,
-  rebindPerson: [] as number[],
+  rebindPerson: [] as [number, number][],
   get: 0,
 };
 
@@ -200,8 +200,8 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
         write(() => calls.deletePayment.push(paymentId)),
       archive: () => write(() => (calls.archive += 1)),
       unarchive: () => write(() => (calls.unarchive += 1)),
-      rebindPerson: (_linkId: number, personId: number) =>
-        write(() => calls.rebindPerson.push(personId)),
+      rebindPerson: (linkId: number, personId: number) =>
+        write(() => calls.rebindPerson.push([linkId, personId])),
     },
   };
 });
@@ -573,6 +573,27 @@ describe('карточка частного клиента', () => {
     });
   });
 
+  describe('молчит', () => {
+    it('молчит клиент — плашка клиента в шапке', async () => {
+      state.detail = ownerDetail({ silent_days: 12 });
+      await renderPage();
+
+      expect(screen.getAllByTestId('client-silent')).toHaveLength(1);
+      expect(screen.getByText('молчит 12 дн.')).toBeTruthy();
+    });
+
+    it('молчит человек — «молчит» в его блоке, плашки клиента нет', async () => {
+      state.detail = ownerDetail({
+        silent_days: null,
+        people: [ownerPerson(), ownerPerson({ id: 14, name: 'Олег', silent_days: 8 })],
+      });
+      await renderPage();
+
+      expect(screen.queryByTestId('client-silent')).toBeNull();
+      expect(screen.getAllByText('молчит 8 дн.')).toHaveLength(1);
+    });
+  });
+
   describe('люди', () => {
     it('блок на каждого человека со своими устройствами и графиком', async () => {
       state.detail = ownerDetail({
@@ -681,7 +702,7 @@ describe('карточка частного клиента', () => {
       state.freezeRefetch = true;
       fireEvent.click(screen.getByRole('button', { name: REBIND }));
 
-      await waitFor(() => expect(calls.rebindPerson).toEqual([11]));
+      await waitFor(() => expect(calls.rebindPerson).toEqual([[1, 11]]));
       await waitFor(() => expect(screen.queryByRole('button', { name: REBIND })).toBeNull());
       expect(screen.queryByText('нет данных активности')).toBeNull();
       expect(notifications).toEqual([{ type: 'success', message: 'Человек перепривязан' }]);
@@ -743,7 +764,7 @@ describe('карточка частного клиента', () => {
 
       await waitFor(() => expect(buttons.every((b) => b.disabled)).toBe(true));
       fireEvent.click(buttons[1]);
-      expect(calls.rebindPerson).toEqual([11]);
+      expect(calls.rebindPerson).toEqual([[1, 11]]);
       release();
       await waitFor(() => expect(buttons.every((b) => !b.disabled)).toBe(true));
     });

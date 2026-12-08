@@ -5468,7 +5468,8 @@
         "priceRequired": "请填写每期金额",
         "personPanelUsername": "面板用户名",
         "panelUsernameInvalid": "仅限拉丁字母、数字、“_”和“-”",
-        "panelUsernameDuplicate": "该面板用户名已用于另一位人员"
+        "panelUsernameDuplicate": "该面板用户名已用于另一位人员",
+        "personNameRequiredForLink": "请填写此链接对应人员的姓名"
       },
       "perPeriod": "{{value}} / {{n}} 个月",
       "rebind": {

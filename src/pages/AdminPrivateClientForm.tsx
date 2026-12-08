@@ -82,7 +82,6 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
   const { data: candidates } = useQuery({
     queryKey: ['admin-private-clients', 'candidates'],
     queryFn: adminPrivateClientsApi.candidates,
-    enabled: !isEdit,
   });
   const { data: referrers } = useQuery({
     queryKey: ['admin-private-client-referrers'],
@@ -328,15 +327,24 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
           </datalist>
           {people.map((person, index) => {
             const nameMissing = person.name.trim() === '' && person.contact.trim() !== '';
+            const linkNameMissing =
+              person.name.trim() === '' &&
+              person.contact.trim() === '' &&
+              person.panelUsername.trim() !== '' &&
+              !(index === 0 && !isEdit && person.panelUsername === presetUsername);
             const panelBad = panelInvalid(index) || panelDuplicate(index);
             return (
               <div key={person.key}>
                 <div className="flex items-start gap-2">
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
                     <input
-                      className={nameMissing ? 'input input-error min-w-0' : 'input min-w-0'}
+                      className={
+                        nameMissing || linkNameMissing
+                          ? 'input input-error min-w-0'
+                          : 'input min-w-0'
+                      }
                       aria-label={label('personName')}
-                      aria-invalid={nameMissing || undefined}
+                      aria-invalid={nameMissing || linkNameMissing || undefined}
                       placeholder={label('personName')}
                       value={person.name}
                       onChange={(event) => setPerson(person.key, { name: event.target.value })}
@@ -354,6 +362,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                       aria-invalid={panelBad || undefined}
                       placeholder={label('personPanelUsername')}
                       list="pc-candidates"
+                      maxLength={64}
                       autoComplete="off"
                       value={person.panelUsername}
                       onChange={(event) =>
@@ -374,6 +383,11 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                 </div>
                 {nameMissing && (
                   <p className="mt-1 text-xs text-error-400">{label('personNameRequired')}</p>
+                )}
+                {linkNameMissing && (
+                  <p className="mt-1 text-xs text-error-400">
+                    {label('personNameRequiredForLink')}
+                  </p>
                 )}
                 {panelInvalid(index) && (
                   <p className="mt-1 break-words text-xs text-error-400">

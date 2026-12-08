@@ -460,7 +460,7 @@ describe('форма частного клиента', () => {
     expect(screen.queryByText('Укажите имя для этого контакта')).toBeNull();
   });
 
-  it('кандидаты запрашиваются под ключом списка и только при создании', async () => {
+  it('кандидаты запрашиваются под ключом списка и при создании, и в правке', async () => {
     await renderPage('/admin/private-clients/create?username=x');
     await waitFor(() =>
       expect(lastClient.getQueryData(['admin-private-clients', 'candidates'])).toBeTruthy(),
@@ -469,7 +469,63 @@ describe('форма частного клиента', () => {
     cleanup();
 
     await renderPage('/admin/private-clients/5/edit');
-    expect(calls.candidates).toBe(1);
+    await waitFor(() => expect(calls.candidates).toBe(2));
+    expect(lastClient.getQueryData(['admin-private-clients', 'candidates'])).toBeTruthy();
+  });
+
+  it.each(['/admin/private-clients/create?username=x', '/admin/private-clients/5/edit'])(
+    'подсказки имён в панели из items попадают в datalist (%s)',
+    async (path) => {
+      await renderPage(path);
+
+      await waitFor(() =>
+        expect(document.querySelectorAll('#pc-candidates option')).toHaveLength(1),
+      );
+      expect(document.querySelector('#pc-candidates option')?.getAttribute('value')).toBe(
+        'uk1_personal_b',
+      );
+      expect(panelInput().getAttribute('list')).toBe('pc-candidates');
+    },
+  );
+
+  it('у поля «Имя в панели» предел 64 знака', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+
+    expect(panelInput().maxLength).toBe(64);
+  });
+
+  it('строка без имени, но с именем в панели блокирует отправку', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+    fireEvent.change(panelInput(1), { target: { value: 'other' } });
+
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.click(saveButton());
+    expect(calls.create).toHaveLength(0);
+  });
+
+  it('подсказка у строки без имени, кроме нетронутой первой из ?username=', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    expect(screen.queryByText('Укажите имя человека для этой ссылки')).toBeNull();
+    fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
+    fireEvent.change(panelInput(1), { target: { value: 'other' } });
+
+    expect(screen.getAllByText('Укажите имя человека для этой ссылки')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Имя')[1].className).toContain('input-error');
+    typeNth('Имя', 1, 'Клиент 2');
+    expect(screen.queryByText('Укажите имя человека для этой ссылки')).toBeNull();
+  });
+
+  it('в правке стёртое имя привязанного человека объясняет блокировку', async () => {
+    await renderPage('/admin/private-clients/5/edit');
+    await waitFor(() => expect(panelInput().value).toBe('de3_personal'));
+    type('Имя', '');
+    type('Контакт', '');
+
+    expect(screen.getByText('Укажите имя человека для этой ссылки')).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
   });
 
   it('после сохранения свежая карточка кладётся в кэш', async () => {

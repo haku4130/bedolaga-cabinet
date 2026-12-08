@@ -5782,7 +5782,8 @@
         "priceRequired": "Enter the price for the period",
         "personPanelUsername": "Panel username",
         "panelUsernameInvalid": "Latin letters, digits, \"_\" and \"-\" only",
-        "panelUsernameDuplicate": "This panel username is already set for another person"
+        "panelUsernameDuplicate": "This panel username is already set for another person",
+        "personNameRequiredForLink": "Enter the name of the person for this link"
       },
       "perPeriod": "{{value}} / {{n}} mo.",
       "rebind": {

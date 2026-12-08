@@ -74,14 +74,19 @@ export default function AdminPrivateClients() {
   const peopleText = (link: PrivateClientLink) => link.people.map((p) => p.name).join(', ');
   const ownerLine = (link: PrivateClientLink) =>
     link.referrer?.name ?? t('admin.privateClients.referrerNone');
+  const recreatedName = (entry: { link_id: number; person_id: number }) =>
+    data?.items.find((l) => l.id === entry.link_id)?.people.find((p) => p.id === entry.person_id)
+      ?.name;
   const activityList = (link: PrivateClientLink) => (
     <div className="space-y-1">
       <ClientSilentBadge link={link} />
       {link.people.map((person: PrivateClientPerson) => (
-        <div key={person.id} className="min-w-0">
-          <div className="break-words text-xs text-dark-200">{person.name}</div>
+        <div key={person.id} className="min-w-0 [overflow-wrap:anywhere]">
+          <div className="text-xs text-dark-200 [overflow-wrap:anywhere]">{person.name}</div>
           {canEdit && person.panel_username && (
-            <div className="break-words text-xs text-dark-400">{person.panel_username}</div>
+            <div className="text-xs text-dark-400 [overflow-wrap:anywhere]">
+              {person.panel_username}
+            </div>
           )}
           <PersonActivityLine person={person} />
         </div>
@@ -170,7 +175,10 @@ export default function AdminPrivateClients() {
                     key={`${entry.link_id}-${entry.person_id}`}
                     className="flex flex-col gap-2 text-sm text-dark-200 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
-                    <span className="min-w-0 truncate font-mono">{entry.username}</span>
+                    <span className="min-w-0 truncate">
+                      {recreatedName(entry) && <span>{recreatedName(entry)} · </span>}
+                      <span className="font-mono">{entry.username}</span>
+                    </span>
                     <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
                       <Link
                         to={`${DETAIL}/${entry.link_id}`}
