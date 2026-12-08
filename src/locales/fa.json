@@ -5426,7 +5426,8 @@
           "EXPIRED": "در پنل منقضی شده",
           "LIMITED": "در پنل محدود شده"
         },
-        "noLink": "لینک داده نشده"
+        "noLink": "لینک داده نشده",
+        "silentAll": "همه {{n}} روز بی‌فعالیت"
       },
       "detail": {
         "recordPayment": "ثبت پرداخت",
@@ -5500,7 +5501,8 @@
         "personPanelUsername": "نام کاربری در پنل",
         "panelUsernameInvalid": "فقط حروف لاتین، ارقام، «_» و «-»",
         "panelUsernameDuplicate": "این نام کاربری پنل برای فرد دیگری تعیین شده است",
-        "personNameRequiredForLink": "نام فردی را که این لینک برای اوست وارد کنید"
+        "personNameRequiredForLink": "نام فردی را که این کاربر پنل برای اوست وارد کنید",
+        "maxPeople": "به سقف رسیده‌اید: ۲۰ نفر"
       },
       "perPeriod": "{{value}} / {{n}} ماه",
       "rebind": {

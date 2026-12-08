@@ -5709,7 +5709,8 @@
           "EXPIRED": "expired in panel",
           "LIMITED": "limited in panel"
         },
-        "noLink": "no link issued"
+        "noLink": "no link issued",
+        "silentAll": "all silent for {{n}} d."
       },
       "detail": {
         "recordPayment": "Record payment",
@@ -5783,7 +5784,8 @@
         "personPanelUsername": "Panel username",
         "panelUsernameInvalid": "Latin letters, digits, \"_\" and \"-\" only",
         "panelUsernameDuplicate": "This panel username is already set for another person",
-        "personNameRequiredForLink": "Enter the name of the person for this link"
+        "personNameRequiredForLink": "Enter the name of the person for this panel user",
+        "maxPeople": "Limit reached: 20 people"
       },
       "perPeriod": "{{value}} / {{n}} mo.",
       "rebind": {

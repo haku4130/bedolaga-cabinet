@@ -42,7 +42,7 @@ export function ClientSilentBadge({ link }: { link: PrivateClientLink }) {
   if (link.silent_days == null || link.people.filter((p) => p.has_link).length < 2) return null;
   return (
     <span className="badge badge-warning" data-testid="client-silent">
-      {t('admin.privateClients.activity.silent', { n: link.silent_days })}
+      {t('admin.privateClients.activity.silentAll', { n: link.silent_days })}
     </span>
   );
 }

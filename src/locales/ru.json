@@ -6278,7 +6278,8 @@
           "EXPIRED": "истёк в панели",
           "LIMITED": "лимит в панели"
         },
-        "noLink": "ссылка не выдана"
+        "noLink": "ссылка не выдана",
+        "silentAll": "все молчат {{n}} дн."
       },
       "detail": {
         "recordPayment": "Записать оплату",
@@ -6352,7 +6353,8 @@
         "personPanelUsername": "Имя в панели",
         "panelUsernameInvalid": "Только латинские буквы, цифры, «_» и «-»",
         "panelUsernameDuplicate": "Это имя в панели уже указано у другого человека",
-        "personNameRequiredForLink": "Укажите имя человека для этой ссылки"
+        "personNameRequiredForLink": "Укажите имя человека для этого пользователя панели",
+        "maxPeople": "Достигнут предел — 20 человек"
       },
       "perPeriod": "{{value}} / {{n}} мес.",
       "rebind": {

@@ -28,6 +28,7 @@ interface PersonRow {
   panelUsername: string;
 }
 
+const MAX_PEOPLE = 20;
 const PANEL_USERNAME = /^[A-Za-z0-9_-]*$/;
 
 let rowKey = 0;
@@ -353,6 +354,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                         aria-label={label('personName')}
                         aria-invalid={nameMissing || linkNameMissing || undefined}
                         placeholder={label('personName')}
+                        maxLength={255}
                         value={person.name}
                         onChange={(event) => setPerson(person.key, { name: event.target.value })}
                       />
@@ -365,6 +367,7 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
                         className="input min-w-0"
                         aria-label={label('personContact')}
                         placeholder={label('personContact')}
+                        maxLength={255}
                         value={person.contact}
                         onChange={(event) => setPerson(person.key, { contact: event.target.value })}
                       />
@@ -423,11 +426,15 @@ function PrivateClientForm({ initial, linkId, presetUsername }: FormProps) {
           <button
             type="button"
             className="btn-secondary flex items-center gap-1"
+            disabled={people.length >= MAX_PEOPLE}
             onClick={() => setPeople((rows) => [...rows, newRow()])}
           >
             <PlusIcon />
             {label('addPerson')}
           </button>
+          {people.length >= MAX_PEOPLE && (
+            <p className="text-xs text-dark-400">{label('maxPeople')}</p>
+          )}
         </fieldset>
 
         <div className="flex justify-end gap-2">

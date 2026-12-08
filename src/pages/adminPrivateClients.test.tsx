@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -309,13 +309,74 @@ describe('список частных клиентов', () => {
     });
     await renderPage();
 
-    expect((await screen.findAllByText(/онлайн 2 ч/)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('ссылка не выдана').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('нет данных активности').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('de3_personal').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('de3_personal_c').length).toBeGreaterThan(0);
-    for (const name of ['Иван', 'Мария', 'Олег']) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    await screen.findAllByText(/онлайн 2 ч/);
+    const lines = (id: number) => screen.getAllByTestId(`person-${id}`);
+    expect(lines(11).length).toBeGreaterThan(0);
+    for (const line of lines(11)) {
+      const row = within(line);
+      expect(row.getByText('Иван')).toBeTruthy();
+      expect(row.getByText('de3_personal')).toBeTruthy();
+      expect(row.getByText(/онлайн 2 ч/)).toBeTruthy();
+      expect(row.queryByText('ссылка не выдана')).toBeNull();
+      expect(row.queryByText('нет данных активности')).toBeNull();
+    }
+    for (const line of lines(12)) {
+      const row = within(line);
+      expect(row.getByText('Мария')).toBeTruthy();
+      expect(row.getByText('ссылка не выдана')).toBeTruthy();
+      expect(row.queryByText(/онлайн/)).toBeNull();
+      expect(row.queryByText(/de3_personal/)).toBeNull();
+    }
+    for (const line of lines(13)) {
+      const row = within(line);
+      expect(row.getByText('Олег')).toBeTruthy();
+      expect(row.getByText('de3_personal_c')).toBeTruthy();
+      expect(row.getByText('нет данных активности')).toBeTruthy();
+      expect(row.queryByText(/онлайн/)).toBeNull();
+    }
+  });
+
+  it('у клиента из одного человека в колонке активности нет имени, у двух — есть', async () => {
+    state.list = {
+      ...ownerList(),
+      items: [
+        ...ownerLinks().slice(0, 1),
+        link({
+          id: 3,
+          people: [
+            ownerPerson({ id: 31, name: 'Лена', panel_username: 'lena_panel' }),
+            ownerPerson({ id: 32, name: 'Олег', panel_username: 'oleg_panel' }),
+          ],
+        }),
+      ],
+    };
+    await renderPage();
+
+    for (const line of screen.getAllByTestId('person-11')) {
+      const row = within(line);
+      expect(row.queryByText('Иван')).toBeNull();
+      expect(row.getByText('de3_personal')).toBeTruthy();
+      expect(row.getByText(/онлайн/)).toBeTruthy();
+    }
+    for (const [id, name, panel] of [
+      [31, 'Лена', 'lena_panel'],
+      [32, 'Олег', 'oleg_panel'],
+    ] as const) {
+      for (const line of screen.getAllByTestId(`person-${id}`)) {
+        expect(within(line).getByText(name)).toBeTruthy();
+        expect(within(line).getByText(panel)).toBeTruthy();
+      }
+    }
+  });
+
+  it('у приводящего клиент из одного человека: состояние без имени и без имени в панели', async () => {
+    state.list = referrerList();
+    await renderPage();
+    await screen.findAllByText('просрочено 3 дн.');
+
+    for (const line of screen.getAllByTestId('person-11')) {
+      expect(within(line).queryByText('Иван')).toBeNull();
+      expect(within(line).getByText(/устр\./)).toBeTruthy();
     }
   });
 
@@ -373,6 +434,7 @@ describe('список частных клиентов', () => {
     await renderPage();
     await screen.findAllByText('просрочено 3 дн.');
     expect(screen.getAllByTestId('client-silent').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('все молчат 12 дн.').length).toBeGreaterThan(0);
     expect(screen.getAllByText('молчит 12 дн.').length).toBeGreaterThan(0);
   });
 

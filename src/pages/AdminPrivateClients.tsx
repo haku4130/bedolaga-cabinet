@@ -81,8 +81,14 @@ export default function AdminPrivateClients() {
     <div className="space-y-1">
       <ClientSilentBadge link={link} />
       {link.people.map((person: PrivateClientPerson) => (
-        <div key={person.id} className="min-w-0 [overflow-wrap:anywhere]">
-          <div className="text-xs text-dark-200 [overflow-wrap:anywhere]">{person.name}</div>
+        <div
+          key={person.id}
+          data-testid={`person-${person.id}`}
+          className="min-w-0 [overflow-wrap:anywhere]"
+        >
+          {link.people.length > 1 && (
+            <div className="text-xs text-dark-200 [overflow-wrap:anywhere]">{person.name}</div>
+          )}
           {canEdit && person.panel_username && (
             <div className="text-xs text-dark-400 [overflow-wrap:anywhere]">
               {person.panel_username}
@@ -104,12 +110,10 @@ export default function AdminPrivateClients() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <AdminBackButton to="/admin" />
-          <h1 className="truncate text-xl font-bold text-dark-100">
-            {t('admin.privateClients.title')}
-          </h1>
+          <h1 className="text-xl font-bold text-dark-100">{t('admin.privateClients.title')}</h1>
         </div>
         {canEdit && (
           <Link to={`${DETAIL}/create`} className="btn-primary shrink-0">
@@ -175,10 +179,12 @@ export default function AdminPrivateClients() {
                     key={`${entry.link_id}-${entry.person_id}`}
                     className="flex flex-col gap-2 text-sm text-dark-200 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
-                    <span className="min-w-0 truncate">
-                      {recreatedName(entry) && <span>{recreatedName(entry)} · </span>}
-                      <span className="font-mono">{entry.username}</span>
-                    </span>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      {recreatedName(entry) && (
+                        <div className="text-dark-300">{recreatedName(entry)}</div>
+                      )}
+                      <div className="font-mono">{entry.username}</div>
+                    </div>
                     <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
                       <Link
                         to={`${DETAIL}/${entry.link_id}`}

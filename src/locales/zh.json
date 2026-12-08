@@ -5395,7 +5395,8 @@
           "EXPIRED": "面板中已过期",
           "LIMITED": "面板中已限流"
         },
-        "noLink": "未发放链接"
+        "noLink": "未发放链接",
+        "silentAll": "全部已沉默 {{n}} 天"
       },
       "detail": {
         "recordPayment": "记录付款",
@@ -5469,7 +5470,8 @@
         "personPanelUsername": "面板用户名",
         "panelUsernameInvalid": "仅限拉丁字母、数字、“_”和“-”",
         "panelUsernameDuplicate": "该面板用户名已用于另一位人员",
-        "personNameRequiredForLink": "请填写此链接对应人员的姓名"
+        "personNameRequiredForLink": "请填写此面板用户对应人员的姓名",
+        "maxPeople": "已达上限：20 人"
       },
       "perPeriod": "{{value}} / {{n}} 个月",
       "rebind": {

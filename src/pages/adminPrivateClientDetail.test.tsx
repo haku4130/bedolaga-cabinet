@@ -585,7 +585,8 @@ describe('карточка частного клиента', () => {
       await renderPage();
 
       expect(screen.getAllByTestId('client-silent')).toHaveLength(1);
-      expect(screen.getAllByText('молчит 12 дн.')).toHaveLength(3);
+      expect(screen.getByTestId('client-silent').textContent).toBe('все молчат 12 дн.');
+      expect(screen.getAllByText('молчит 12 дн.')).toHaveLength(2);
     });
 
     it('у одного привязанного человека плашки клиента нет, остаётся плашка человека', async () => {

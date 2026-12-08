@@ -80,6 +80,7 @@ const state: { detail: PrivateClientDetail; failWith: unknown } = {
 let lastClient: QueryClient;
 const calls = {
   candidates: 0,
+  referrers: 0,
   create: [] as PrivateClientLinkInput[],
   update: [] as { id: number; body: Partial<PrivateClientLinkInput> }[],
 };
@@ -107,7 +108,10 @@ vi.mock('@/api/adminPrivateClients', async (importOriginal) => {
           panel_available: true,
         });
       },
-      referrers: () => Promise.resolve({ items: [{ user_id: 7, name: 'Пётр' }] }),
+      referrers: () => {
+        calls.referrers += 1;
+        return Promise.resolve({ items: [{ user_id: 7, name: 'Пётр' }] });
+      },
     },
   };
 });
@@ -132,6 +136,7 @@ afterEach(() => {
   state.detail = ownerDetail();
   state.failWith = null;
   calls.candidates = 0;
+  calls.referrers = 0;
   calls.create = [];
   calls.update = [];
   notifications.length = 0;
@@ -518,15 +523,17 @@ describe('форма частного клиента', () => {
 
   it('подсказка у строки без имени, кроме нетронутой первой из ?username=', async () => {
     await renderPage('/admin/private-clients/create?username=x');
-    expect(screen.queryByText('Укажите имя человека для этой ссылки')).toBeNull();
+    expect(screen.queryByText('Укажите имя человека для этого пользователя панели')).toBeNull();
     fillRequired();
     fireEvent.click(screen.getByRole('button', { name: 'Добавить человека' }));
     fireEvent.change(panelInput(1), { target: { value: 'other' } });
 
-    expect(screen.getAllByText('Укажите имя человека для этой ссылки')).toHaveLength(1);
+    expect(screen.getAllByText('Укажите имя человека для этого пользователя панели')).toHaveLength(
+      1,
+    );
     expect(screen.getAllByLabelText('Имя')[1].className).toContain('input-error');
     typeNth('Имя', 1, 'Клиент 2');
-    expect(screen.queryByText('Укажите имя человека для этой ссылки')).toBeNull();
+    expect(screen.queryByText('Укажите имя человека для этого пользователя панели')).toBeNull();
   });
 
   it('в правке стёртое имя привязанного человека объясняет блокировку', async () => {
@@ -535,7 +542,7 @@ describe('форма частного клиента', () => {
     type('Имя', '');
     type('Контакт', '');
 
-    expect(screen.getByText('Укажите имя человека для этой ссылки')).toBeTruthy();
+    expect(screen.getByText('Укажите имя человека для этого пользователя панели')).toBeTruthy();
     expect(saveButton().disabled).toBe(true);
   });
 
@@ -580,6 +587,32 @@ describe('форма частного клиента', () => {
     await screen.findByText('Нет прав на редактирование');
     expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
     expect(screen.queryByLabelText('Имя в панели')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls.candidates).toBe(0);
+    expect(calls.referrers).toBe(0);
+  });
+
+  it('на 20 людях «Добавить человека» заблокирована, виден короткий пояснитель', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+    const add = () =>
+      screen.getByRole('button', { name: 'Добавить человека' }) as HTMLButtonElement;
+    for (let i = 1; i < 20; i += 1) {
+      expect(add().disabled).toBe(false);
+      fireEvent.click(add());
+    }
+    expect(screen.getAllByLabelText('Имя')).toHaveLength(20);
+    expect(add().disabled).toBe(true);
+    expect(screen.getByText('Достигнут предел — 20 человек')).toBeTruthy();
+    fireEvent.click(screen.getAllByLabelText('Убрать человека')[0]);
+    expect(add().disabled).toBe(false);
+    expect(screen.queryByText('Достигнут предел — 20 человек')).toBeNull();
+  });
+
+  it('у имени и контакта предел 255 знаков', async () => {
+    await renderPage('/admin/private-clients/create?username=x');
+
+    expect((screen.getByLabelText('Имя') as HTMLInputElement).maxLength).toBe(255);
+    expect((screen.getByLabelText('Контакт') as HTMLInputElement).maxLength).toBe(255);
   });
 
   it('показывает перевод кода ошибки бэкенда', async () => {
