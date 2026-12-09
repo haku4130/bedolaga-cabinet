@@ -6603,5 +6603,35 @@
       "short": "Your balance is {{amount}} — the renewal won't go through. Top up in advance.",
       "topUp": "Top up balance"
     }
+  },
+  "whitelistBypass": {
+    "title": "Whitelist bypass",
+    "rowOffer": "Works when your carrier turns on whitelists · {{price}}",
+    "rowActive": "Active · {{used}} of {{limit}} GB",
+    "rowLimited": "Out of GB — top up to bring the location back",
+    "intro": "A location that works when your carrier turns on whitelists.",
+    "needsApp": "Requires Happ or INCY.",
+    "details": "Details",
+    "detailsHide": "Hide details",
+    "detailsCdn": "The \"🛡 Белые списки (CDN)\" location goes through a content delivery network that carriers do not block.",
+    "detailsOperators": "Works with 13 of 15 tested carriers.",
+    "detailsIpSni": "Does not work if the carrier only lets through sites from its own list (\"IP + SNI\" mode, e.g. Alfa-mobile).",
+    "detailsApps": "Requires Happ or INCY (Android, iPhone, Windows). Clash Mi, FlClash, Karing and Shadowrocket do not support this location.",
+    "detailsUpload": "Downloads are fast, uploads are slow (about 3 Mbit/s).",
+    "detailsTip": "Use this location only while whitelists are on: your GB will last longer.",
+    "subEndsFirst": "Your subscription is valid until {{date}}. Once it ends, the add-on will not work until the subscription is renewed.",
+    "buy": "Add for {{price}}",
+    "fromBalance": "Charged from your balance",
+    "notEligible": "Requires an active paid subscription.",
+    "stateActive": "Active",
+    "stateLimited": "Out of GB: the location is off, everything else works as usual",
+    "used": "Used {{used}} of {{limit}} GB",
+    "validUntil": "Valid until {{date}}",
+    "autopay": "Auto-renewal",
+    "autopayHint": "{{price}} is charged from your balance at the end of the period",
+    "topup": "+{{gb}} GB for {{price}}",
+    "bought": "Add-on is active. Refresh the subscription in Happ or INCY — the \"🛡 Белые списки (CDN)\" location will appear.",
+    "topupDone": "{{gb}} GB added",
+    "price_other": "{{price}} for {{count}} days · {{gb}} GB"
   }
 }

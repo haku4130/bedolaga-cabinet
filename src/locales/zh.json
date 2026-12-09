@@ -6572,5 +6572,35 @@
       "short": "Your balance is {{amount}} — the renewal won't go through. Top up in advance.",
       "topUp": "Top up balance"
     }
+  },
+  "whitelistBypass": {
+    "title": "白名单绕过",
+    "rowOffer": "运营商开启白名单时可用 · {{price}}",
+    "rowActive": "已开通 · {{used}} / {{limit}} GB",
+    "rowLimited": "流量已用完，续购即可恢复该节点",
+    "intro": "运营商开启白名单时仍可使用的节点。",
+    "needsApp": "需要 Happ 或 INCY。",
+    "details": "详情",
+    "detailsHide": "收起详情",
+    "detailsCdn": "The \"🛡 Белые списки (CDN)\" location goes through a content delivery network that carriers do not block.",
+    "detailsOperators": "在 15 家测试运营商中的 13 家可用。",
+    "detailsIpSni": "Does not work if the carrier only lets through sites from its own list (\"IP + SNI\" mode, e.g. Alfa-mobile).",
+    "detailsApps": "Requires Happ or INCY (Android, iPhone, Windows). Clash Mi, FlClash, Karing and Shadowrocket do not support this location.",
+    "detailsUpload": "下载快，上传慢（约 3 Mbit/s）。",
+    "detailsTip": "仅在白名单开启时使用该节点，流量更耐用。",
+    "subEndsFirst": "订阅有效期至 {{date}}。订阅到期后，在续订之前该附加项不可用。",
+    "buy": "以 {{price}} 开通",
+    "fromBalance": "从余额扣款",
+    "notEligible": "需要有效的付费订阅。",
+    "stateActive": "使用中",
+    "stateLimited": "流量已用完：该节点已关闭，其他节点正常",
+    "used": "已用 {{used}} / {{limit}} GB",
+    "validUntil": "有效期至 {{date}}",
+    "autopay": "自动续订",
+    "autopayHint": "周期结束时从余额扣除 {{price}}",
+    "topup": "+{{gb}} GB，{{price}}",
+    "bought": "附加项已开通。请在 Happ 或 INCY 中刷新订阅，将出现“🛡 Белые списки (CDN)”节点。",
+    "topupDone": "已增加 {{gb}} GB",
+    "price_other": "{{price}} / {{count}} 天 · {{gb}} GB"
   }
 }

@@ -56,6 +56,8 @@ import { DeviceTopupSheet } from '../components/subscription/sheets/DeviceTopupS
 import { DeviceReductionSheet } from '../components/subscription/sheets/DeviceReductionSheet';
 import { TrafficTopupSheet } from '../components/subscription/sheets/TrafficTopupSheet';
 import { ServerManagementSheet } from '../components/subscription/sheets/ServerManagementSheet';
+import { WhitelistBypassSheet } from '../components/subscription/sheets/WhitelistBypassSheet';
+import { whitelistBypassApi } from '../api/whitelistBypass';
 import { DeleteSubscriptionSheet } from '../components/subscription/sheets/DeleteSubscriptionSheet';
 import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { safeLocal } from '../utils/safeStorage';
@@ -90,6 +92,7 @@ export default function Subscription() {
   const [showTrafficTopup, setShowTrafficTopup] = useState(false);
   const [selectedTrafficPackage, setSelectedTrafficPackage] = useState<number | null>(null);
   const [showServerManagement, setShowServerManagement] = useState(false);
+  const [showWhitelistBypass, setShowWhitelistBypass] = useState(false);
   const [selectedServersToUpdate, setSelectedServersToUpdate] = useState<string[]>([]);
 
   // Traffic refresh state
@@ -351,6 +354,15 @@ export default function Subscription() {
     queryFn: () => subscriptionApi.getDevices(subscriptionId),
     enabled: !!subscription,
   });
+
+  // Обход белых списков: ключ общий с WhitelistBypassSheet, запрос один
+  const { data: whitelistBypass } = useQuery({
+    queryKey: ['whitelist-bypass', subscriptionId],
+    queryFn: () => whitelistBypassApi.get(subscriptionId),
+    enabled: !!subscription && !subscription.is_trial,
+    retry: false,
+  });
+  const whitelistBypassAvailable = whitelistBypass?.available === true;
 
   // Pause subscription mutation
   const pauseMutation = useMutation({
@@ -1298,7 +1310,7 @@ export default function Subscription() {
       {subscription &&
         (subscription.is_active || subscription.is_limited) &&
         !subscription.is_trial &&
-        subscription.device_limit !== 0 && (
+        (subscription.device_limit !== 0 || whitelistBypassAvailable) && (
           <div
             className="relative overflow-hidden rounded-3xl"
             style={{
@@ -1312,32 +1324,49 @@ export default function Subscription() {
               {t('subscription.additionalOptions.title')}
             </h2>
 
-            {/* Buy Devices */}
-            <DeviceTopupSheet
-              open={showDeviceTopup}
-              onOpen={() => setShowDeviceTopup(true)}
-              onClose={() => setShowDeviceTopup(false)}
-              subscription={subscription}
-              subscriptionId={subscriptionId}
-              devicesToAdd={devicesToAdd}
-              onDevicesToAddChange={setDevicesToAdd}
-              purchaseOptions={purchaseOptions}
-              isDark={isDark}
-            />
+            {/* Обход белых списков: сам не рисуется, если опция выключена на бэкенде */}
+            {whitelistBypassAvailable && (
+              <div className="mb-4">
+                <WhitelistBypassSheet
+                  open={showWhitelistBypass}
+                  onOpen={() => setShowWhitelistBypass(true)}
+                  onClose={() => setShowWhitelistBypass(false)}
+                  subscriptionId={subscriptionId}
+                  isDark={isDark}
+                />
+              </div>
+            )}
 
-            {/* Reduce Devices */}
-            <div className="mt-4">
-              <DeviceReductionSheet
-                open={showDeviceReduction}
-                onOpen={() => setShowDeviceReduction(true)}
-                onClose={() => setShowDeviceReduction(false)}
-                subscriptionPresent={!!subscription}
-                subscriptionId={subscriptionId}
-                targetDeviceLimit={targetDeviceLimit}
-                onTargetDeviceLimitChange={setTargetDeviceLimit}
-                isDark={isDark}
-              />
-            </div>
+            {subscription.device_limit !== 0 && (
+              <>
+                {/* Buy Devices */}
+                <DeviceTopupSheet
+                  open={showDeviceTopup}
+                  onOpen={() => setShowDeviceTopup(true)}
+                  onClose={() => setShowDeviceTopup(false)}
+                  subscription={subscription}
+                  subscriptionId={subscriptionId}
+                  devicesToAdd={devicesToAdd}
+                  onDevicesToAddChange={setDevicesToAdd}
+                  purchaseOptions={purchaseOptions}
+                  isDark={isDark}
+                />
+
+                {/* Reduce Devices */}
+                <div className="mt-4">
+                  <DeviceReductionSheet
+                    open={showDeviceReduction}
+                    onOpen={() => setShowDeviceReduction(true)}
+                    onClose={() => setShowDeviceReduction(false)}
+                    subscriptionPresent={!!subscription}
+                    subscriptionId={subscriptionId}
+                    targetDeviceLimit={targetDeviceLimit}
+                    onTargetDeviceLimitChange={setTargetDeviceLimit}
+                    isDark={isDark}
+                  />
+                </div>
+              </>
+            )}
 
             {/* Buy Traffic */}
             {subscription.traffic_limit_gb > 0 && (
