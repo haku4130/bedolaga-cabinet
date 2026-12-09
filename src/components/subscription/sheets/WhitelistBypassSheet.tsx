@@ -221,7 +221,7 @@ export function WhitelistBypassSheet({
           {data.eligible ? (
             <>
               {subEndsFirst && subEnd && (
-                <div className="rounded-lg border border-urgent-500/30 bg-urgent-500/10 p-3 text-sm text-urgent-400">
+                <div className="rounded-[14px] border border-warning-500/30 bg-warning-500/10 p-3 text-sm text-warning-300">
                   {t('whitelistBypass.subEndsFirst', {
                     date: formatShortDate(data.subscription_end_date),
                   })}
