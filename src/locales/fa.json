@@ -6632,6 +6632,8 @@
     "topup": "+{{gb}} GB for {{price}}",
     "bought": "Add-on is active. Refresh the subscription in Happ or INCY — the \"🛡 Белые списки (CDN)\" location will appear.",
     "topupDone": "{{gb}} GB added",
-    "price_other": "{{price}} for {{count}} days · {{gb}} GB"
+    "price_other": "{{price}} for {{count}} days · {{gb}} GB",
+    "topupConfirm": "Add {{gb}} GB? {{price}} will be charged from your balance; the GB are added to the current period until {{date}}.",
+    "topupPay": "Pay {{price}}"
   }
 }

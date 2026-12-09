@@ -43,6 +43,7 @@ export function WhitelistBypassSheet({
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [showDetails, setShowDetails] = useState(false);
+  const [confirmTopup, setConfirmTopup] = useState(false);
   const queryKey = ['whitelist-bypass', subscriptionId];
 
   const { data } = useQuery({
@@ -68,6 +69,7 @@ export function WhitelistBypassSheet({
     mutationFn: () => whitelistBypassApi.topup(subscriptionId),
     onSuccess: (info) => {
       onSuccess(info);
+      setConfirmTopup(false);
       showToast({
         type: 'success',
         message: t('whitelistBypass.topupDone', { gb: info.topup_gb }),
@@ -175,16 +177,40 @@ export function WhitelistBypassSheet({
               aria-label={t('whitelistBypass.autopay')}
             />
           </div>
-          <button
-            onClick={() => topup.mutate()}
-            disabled={topup.isPending}
-            className="btn-secondary w-full py-3"
-          >
-            {t('whitelistBypass.topup', {
-              gb: data.topup_gb,
-              price: rubles(data.topup_price_kopeks),
-            })}
-          </button>
+          {confirmTopup ? (
+            <div className="space-y-3 rounded-[14px] border border-dark-700/50 p-3">
+              <div className="text-sm text-dark-200">
+                {t('whitelistBypass.topupConfirm', {
+                  gb: data.topup_gb,
+                  price: rubles(data.topup_price_kopeks),
+                  date: formatShortDate(addon.end_date),
+                })}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => topup.mutate()}
+                  disabled={topup.isPending}
+                  className="btn-primary flex-1 py-3"
+                >
+                  {t('whitelistBypass.topupPay', { price: rubles(data.topup_price_kopeks) })}
+                </button>
+                <button
+                  onClick={() => setConfirmTopup(false)}
+                  disabled={topup.isPending}
+                  className="btn-secondary flex-1 py-3"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setConfirmTopup(true)} className="btn-secondary w-full py-3">
+              {t('whitelistBypass.topup', {
+                gb: data.topup_gb,
+                price: rubles(data.topup_price_kopeks),
+              })}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

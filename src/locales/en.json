@@ -7137,6 +7137,8 @@
     "autopayHint": "{{price}} is charged from your balance at the end of the period",
     "topup": "+{{gb}} GB for {{price}}",
     "bought": "Add-on is active. Refresh the subscription in Happ or INCY — the \"🛡 Белые списки (CDN)\" location will appear.",
-    "topupDone": "{{gb}} GB added"
+    "topupDone": "{{gb}} GB added",
+    "topupConfirm": "Add {{gb}} GB? {{price}} will be charged from your balance; the GB are added to the current period until {{date}}.",
+    "topupPay": "Pay {{price}}"
   }
 }

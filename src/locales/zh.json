@@ -6601,6 +6601,8 @@
     "topup": "+{{gb}} GB，{{price}}",
     "bought": "附加项已开通。请在 Happ 或 INCY 中刷新订阅，将出现“🛡 Белые списки (CDN)”节点。",
     "topupDone": "已增加 {{gb}} GB",
-    "price_other": "{{price}} / {{count}} 天 · {{gb}} GB"
+    "price_other": "{{price}} / {{count}} 天 · {{gb}} GB",
+    "topupConfirm": "增加 {{gb}} GB？将从余额扣除 {{price}}，流量计入当前周期（至 {{date}}）。",
+    "topupPay": "支付 {{price}}"
   }
 }

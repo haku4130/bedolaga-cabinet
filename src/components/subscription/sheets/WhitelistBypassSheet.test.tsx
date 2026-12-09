@@ -139,6 +139,9 @@ describe('WhitelistBypassSheet', () => {
     await renderSheet();
     expect(await screen.findByText('whitelistBypass.stateLimited')).toBeTruthy();
     fireEvent.click(screen.getByText('whitelistBypass.topup'));
+    expect(api.topup).not.toHaveBeenCalled();
+    expect(screen.getByText('whitelistBypass.topupConfirm')).toBeTruthy();
+    fireEvent.click(screen.getByText('whitelistBypass.topupPay'));
     await waitFor(() => expect(api.topup).toHaveBeenCalledWith(16));
   });
 
