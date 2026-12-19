@@ -10371,6 +10371,16 @@
     "statePaused": "已暂停：订阅未激活",
     "pausedSaved_other": "已保留 {{count}} 天和 {{left}} GB，续订后附加项立即恢复。",
     "renewSubscription": "续订",
-    "topupConfirmPaused": "加购 {{gb}} GB？将从余额扣除 {{price}}。附加项已暂停：流量将加入保留的余量。"
+    "topupConfirmPaused": "加购 {{gb}} GB？将从余额扣除 {{price}}。附加项已暂停：流量将加入保留的余量。",
+    "shortLimited": "流量已用完",
+    "shortPaused": "已暂停",
+    "home": {
+      "left": "{{left}} GB",
+      "leftOf": "剩余（共 {{limit}} GB）",
+      "daysUntil_other": "{{count}} 天 · 至 {{date}}",
+      "autopayOn": "自动续订已开启，从余额扣除 {{price}}",
+      "autopayOff": "自动续订已关闭",
+      "limitedText": "该位置已关闭，其他位置正常工作。附加项有效期至 {{date}}"
+    }
   }
 }

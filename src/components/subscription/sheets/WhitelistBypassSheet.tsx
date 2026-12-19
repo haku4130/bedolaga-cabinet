@@ -25,6 +25,8 @@ const gb = (bytes: number) => {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 };
 
+export { rubles as formatWlbRubles, gb as formatWlbGb };
+
 // Как в боте: остаток паузы в днях с округлением вверх, не меньше одного.
 export const pausedDays = (seconds: number | null) =>
   Math.max(1, Math.ceil((seconds ?? 0) / 86_400));

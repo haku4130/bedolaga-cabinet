@@ -7,7 +7,7 @@ import { uiLocale } from '@/utils/uiLocale';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { subscriptionApi } from '../api/subscription';
 import { WebBackButton } from '../components/WebBackButton';
 import { useDestructiveConfirm } from '../platform/hooks/useNativeDialog';
@@ -86,7 +86,11 @@ export default function Subscription() {
   const [showTrafficTopup, setShowTrafficTopup] = useState(false);
   const [selectedTrafficPackage, setSelectedTrafficPackage] = useState<number | null>(null);
   const [showServerManagement, setShowServerManagement] = useState(false);
-  const [showWhitelistBypass, setShowWhitelistBypass] = useState(false);
+  // ?wlb=1 — пришли с карточки опции на главной: сразу раскрыть её.
+  const [searchParams] = useSearchParams();
+  const openWhitelistBypass = searchParams.get('wlb') === '1';
+  const [showWhitelistBypass, setShowWhitelistBypass] = useState(openWhitelistBypass);
+  const whitelistBypassRef = useRef<HTMLDivElement>(null);
   const [selectedServersToUpdate, setSelectedServersToUpdate] = useState<string[]>([]);
 
   // Traffic refresh state
@@ -218,6 +222,11 @@ export default function Subscription() {
   // Опция на паузе живёт и при неактивной подписке: показываем её с призывом продлить.
   const whitelistBypassPaused = whitelistBypassAvailable && whitelistBypass?.addon?.paused === true;
   const subscriptionLive = !!subscription && (subscription.is_active || subscription.is_limited);
+  useEffect(() => {
+    if (openWhitelistBypass && whitelistBypassAvailable) {
+      whitelistBypassRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [openWhitelistBypass, whitelistBypassAvailable]);
 
   // Pause subscription mutation
   const pauseMutation = useMutation({
@@ -938,7 +947,10 @@ export default function Subscription() {
 
             {/* Обход белых списков: сам не рисуется, если опция выключена на бэкенде */}
             {whitelistBypassAvailable && (
-              <div className={subscriptionLive ? 'mb-4' : undefined}>
+              <div
+                ref={whitelistBypassRef}
+                className={subscriptionLive ? 'mb-4 scroll-mt-24' : 'scroll-mt-24'}
+              >
                 <WhitelistBypassSheet
                   open={showWhitelistBypass}
                   onOpen={() => setShowWhitelistBypass(true)}

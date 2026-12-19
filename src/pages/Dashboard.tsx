@@ -28,6 +28,7 @@ import { HomeQuickTiles } from '../components/dashboard/home/HomeQuickTiles';
 import { MultiSubscriptionsHero } from '../components/dashboard/home/MultiSubscriptionsHero';
 import { WelcomeSheet } from '../components/dashboard/WelcomeSheet';
 import { CheckoutReadyHero } from '../components/dashboard/home/CheckoutReadyHero';
+import { WhitelistBypassCard } from '../components/dashboard/home/WhitelistBypassCard';
 import { ChatIcon } from '@/components/icons';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 
@@ -235,6 +236,9 @@ export default function Dashboard() {
       </div>
 
       {renderHero()}
+
+      {/* Обход белых списков: опция одной подписки, в мультитарифе её нет */}
+      {!isMultiTariff && <WhitelistBypassCard subscription={subscription} />}
 
       {/* Напоминания (админка → Напоминания) */}
       <ReminderCards />

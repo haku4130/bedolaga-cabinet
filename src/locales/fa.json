@@ -10511,6 +10511,17 @@
     "pausedSaved_one": "Saved: {{count}} day and {{left}} GB. The add-on resumes right after you renew the subscription.",
     "pausedSaved_other": "Saved: {{count}} days and {{left}} GB. The add-on resumes right after you renew the subscription.",
     "renewSubscription": "Renew subscription",
-    "topupConfirmPaused": "Top up {{gb}} GB? {{price}} will be charged from your balance. The add-on is paused: the GB will be added to the saved remainder."
+    "topupConfirmPaused": "Top up {{gb}} GB? {{price}} will be charged from your balance. The add-on is paused: the GB will be added to the saved remainder.",
+    "shortLimited": "Out of GB",
+    "shortPaused": "Paused",
+    "home": {
+      "left": "{{left}} GB",
+      "leftOf": "left of {{limit}} GB",
+      "daysUntil_one": "{{count}} day · until {{date}}",
+      "daysUntil_other": "{{count}} days · until {{date}}",
+      "autopayOn": "Auto-renewal on, {{price}} from balance",
+      "autopayOff": "Auto-renewal off",
+      "limitedText": "The location is off, other locations work as usual. The add-on is valid until {{date}}"
+    }
   }
 }
