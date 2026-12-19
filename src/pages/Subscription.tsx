@@ -682,7 +682,11 @@ export default function Subscription() {
 
       {/* Автопродление: с баланса (честно про деньги), SBP, Lava */}
       {/* У суточной подписки раздел держат панели автооплаты провайдеров. */}
-      {subscription && !subscription.is_trial && (
+      {/* Суточной: заголовок не ставим — панели провайдеров сами решают, показываться ли. */}
+      {subscription && !subscription.is_trial && subscription.is_daily && (
+        <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
+      )}
+      {subscription && !subscription.is_trial && !subscription.is_daily && (
         <section className="space-y-2">
           <SectionTitle>{t('manage.sections.autopay')}</SectionTitle>
           <div className="space-y-3">
