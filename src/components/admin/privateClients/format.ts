@@ -18,7 +18,7 @@ const GB = 1024 * MB;
 
 export function formatRub(kopeks: number): string {
   const format = kopeks % 100 === 0 ? rubFormat : rubExactFormat;
-  return `${format.format(kopeks / 100)} ₽`;
+  return `${format.format(kopeks / 100)}\u00A0₽`;
 }
 
 export function moscowToday(): string {

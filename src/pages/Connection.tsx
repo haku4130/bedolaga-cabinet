@@ -1,3 +1,6 @@
+import { useSubscriptionMirror } from '@/hooks/useSubscriptionMirror';
+import { MirrorSelector } from '@/components/connection/MirrorSelector';
+import { mirrorAppConfig } from '@/utils/subscriptionMirrors';
 import { useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -53,11 +56,11 @@ export default function Connection() {
   const needsPick = isMultiTariff && subIdParam === undefined && subscriptions.length > 1;
 
   const {
-    data: appConfig,
+    data: canonicalAppConfig,
     isLoading,
     error,
   } = useQuery<AppConfig>({
-    queryKey: ['appConfig', subId],
+    queryKey: ['appConfig', subId, user?.id],
     queryFn: () => subscriptionApi.getAppConfig(subId),
     enabled: !subsLoading && !needsPick,
     // Пока подключение не настроено — проверяем снова, а не просим «загляните позже».
@@ -67,7 +70,7 @@ export default function Connection() {
         : false,
   });
   const { data: connectionLink, isLoading: isConnectionLinkLoading } = useQuery({
-    queryKey: ['connectionLink', subId],
+    queryKey: ['connectionLink', subId, user?.id],
     queryFn: () => subscriptionApi.getConnectionLink(subId),
     retry: false,
     staleTime: 0,
@@ -76,10 +79,24 @@ export default function Connection() {
   const { data: trialInfo } = useQuery({
     queryKey: ['trial-info'],
     queryFn: () => subscriptionApi.getTrialInfo(),
-    enabled: appConfig?.hasSubscription === false,
+    enabled: canonicalAppConfig?.hasSubscription === false,
   });
 
-  const qrConnectionUrl = useMemo(
+  const mirrorSelection = useSubscriptionMirror(
+    connectionLink,
+    canonicalAppConfig?.subscriptionUrl ?? null,
+    canonicalAppConfig?.hideLink,
+  );
+  const appConfig = useMemo(() => {
+    if (!canonicalAppConfig || !mirrorSelection.selectedId) return canonicalAppConfig;
+    return mirrorAppConfig(
+      canonicalAppConfig,
+      canonicalAppConfig.subscriptionUrl,
+      mirrorSelection.url,
+    );
+  }, [canonicalAppConfig, mirrorSelection.selectedId, mirrorSelection.url]);
+
+  const canonicalQrConnectionUrl = useMemo(
     () =>
       resolveConnectionUrlForUi({
         mode: connectionLink?.connect_mode,
@@ -103,6 +120,10 @@ export default function Connection() {
     ],
   );
 
+  const qrConnectionUrl = mirrorSelection.selectedId
+    ? mirrorSelection.url
+    : canonicalQrConnectionUrl;
+
   const handleGoBack = useCallback(() => {
     navigate(-1);
   }, [navigate]);
@@ -113,8 +134,9 @@ export default function Connection() {
       replace: !isTelegramWebApp,
       state: {
         url: qrConnectionUrl,
+        refreshConnection: true,
         hideLink: connectionLink?.hide_link ?? appConfig?.hideLink ?? false,
-        subscriptionId: subId,
+        subscriptionId: connectionLink?.subscription_id ?? subId,
       },
     });
   }, [
@@ -124,6 +146,7 @@ export default function Connection() {
     appConfig?.hideLink,
     isTelegramWebApp,
     subId,
+    connectionLink?.subscription_id,
   ]);
 
   useEffect(() => {
@@ -228,6 +251,7 @@ export default function Connection() {
   return (
     <div className="space-y-6">
       <InstallationGuide
+        mirrorSelector={<MirrorSelector selection={mirrorSelection} />}
         appConfig={appConfig}
         onOpenDeepLink={openDeepLink}
         isTelegramWebApp={isTelegramWebApp}

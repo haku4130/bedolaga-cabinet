@@ -1,9 +1,20 @@
+import { SubscriptionMirrorSelector } from '@/components/connection/SubscriptionMirrorSelector';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useTheme } from '../../hooks/useTheme';
 import { getGlassColors } from '../../utils/glassTheme';
 import { useHaptic } from '../../platform';
-import { CalendarIcon, CheckIcon, ChevronRightIcon, DevicesIcon } from '@/components/icons';
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  DevicesIcon,
+  StarIcon,
+  XIcon,
+} from '@/components/icons';
 import type { SubscriptionListItem } from '../../types';
+import { needsTariff, tariffSelectionPath } from '@/utils/legacySubscription';
+import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 import { connectFooterState } from './connectFooterState';
 import { SubscriptionConnectFooter } from './SubscriptionConnectFooter';
 
@@ -36,9 +47,7 @@ function StatusBadge({
   if (isTrial) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-warning-400/25 bg-warning-400/10 px-2 py-0.5 text-[10px] font-semibold text-warning-400">
-        <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
-        </svg>
+        <StarIcon filled className="h-2.5 w-2.5" />
         {t('subscription.statusTrial', 'Тестовая')}
       </span>
     );
@@ -107,6 +116,7 @@ export default function SubscriptionListCard({
   const isExpired = subscription.status === 'expired' || subscription.status === 'disabled';
   const trafficLimit = subscription.traffic_limit_gb;
   const trafficUsed = subscription.traffic_used_gb;
+  const unknownTraffic = hasUnknownManagedTraffic(subscription);
   const isUnlimited = trafficLimit === 0;
   const trafficPercent = isUnlimited
     ? 0
@@ -176,12 +186,14 @@ export default function SubscriptionListCard({
                 {t('subscription.traffic', 'Трафик')}
               </span>
               <span className="text-[11px] tabular-nums" style={{ color: g.textSecondary }}>
-                {isUnlimited
-                  ? '∞'
-                  : `${trafficUsed.toFixed(1)} / ${trafficLimit} ${t('common.units.gb', 'ГБ')}`}
+                {unknownTraffic
+                  ? '—'
+                  : isUnlimited
+                    ? '∞'
+                    : `${trafficUsed.toFixed(1)} / ${trafficLimit} ${t('common.units.gb', 'ГБ')}`}
               </span>
             </div>
-            {!isUnlimited && (
+            {!isUnlimited && !unknownTraffic && (
               <div className="h-1.5 overflow-hidden rounded-full" style={{ background: g.innerBg }}>
                 <div
                   className={`h-full rounded-full transition-all ${trafficColor}`}
@@ -207,7 +219,10 @@ export default function SubscriptionListCard({
             <CalendarIcon className="h-3.5 w-3.5 opacity-50" />
             {formatDate(subscription.end_date, i18n.language)}
           </span>
-          {!isTrial &&
+          {/* Старая подписка (куплена в классике, тарифа нет): автоплатёж ей
+              недоступен — статус не показываем, кнопка перехода ниже. */}
+          {!needsTariff(subscription) &&
+            !isTrial &&
             (() => {
               const isDaily = subscription.is_daily;
               const enabled = isDaily
@@ -220,19 +235,7 @@ export default function SubscriptionListCard({
                 <span
                   className={`flex items-center gap-1 ${enabled ? 'text-success-400' : 'text-error-400'}`}
                 >
-                  {enabled ? (
-                    <CheckIcon className="h-3 w-3" />
-                  ) : (
-                    <svg
-                      className="h-3 w-3"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2.5}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  )}
+                  {enabled ? <CheckIcon className="h-3 w-3" /> : <XIcon className="h-3 w-3" />}
                   {label}
                 </span>
               );
@@ -240,6 +243,21 @@ export default function SubscriptionListCard({
         </div>
       </button>
 
+      {needsTariff(subscription) && (
+        // Старая подписка: единственный путь — витрина тарифов с этой подпиской.
+        // Настоящая кнопка, а не подпись внутри карточки: вся карточка ведёт на
+        // страницу подписки, а эта кнопка — сразу на выбор тарифа.
+        <Link
+          to={tariffSelectionPath(subscription.id)}
+          onClick={() => impact('light')}
+          className="btn-primary mx-4 mb-4 flex items-center justify-center gap-2 py-2.5 text-sm"
+        >
+          {t('subscription.cta.moveToTariff')}
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
+      {footer.kind !== 'hidden' && <SubscriptionMirrorSelector subscriptionId={subscription.id} />}
       <SubscriptionConnectFooter
         state={footer}
         borderColor={borderColor}

@@ -9,6 +9,7 @@ import {
   clearPendingCheckout,
   loadPendingCheckout,
   savePendingCheckout,
+  type PendingCheckout,
 } from '@/utils/checkout';
 
 /**
@@ -76,7 +77,7 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
-const seed = (createdAt = Date.now()) =>
+const seed = (createdAt = Date.now(), extra: Partial<PendingCheckout> = {}) =>
   savePendingCheckout({
     kind: 'purchase',
     tariffId: 7,
@@ -90,6 +91,7 @@ const seed = (createdAt = Date.now()) =>
     baselineDeviceLimit: null,
     baselineTrafficLimitGb: null,
     createdAt,
+    ...extra,
   });
 
 beforeEach(() => {
@@ -144,7 +146,35 @@ describe('страница статуса оплаты', () => {
     const cta = await screen.findByText('checkout.confirm.cta');
     fireEvent.click(cta);
     await waitFor(() =>
-      expect(api.purchaseTariff).toHaveBeenCalledWith(7, 30, undefined, undefined),
+      expect(api.purchaseTariff).toHaveBeenCalledWith(
+        7,
+        30,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ),
+    );
+  });
+
+  it('«Оформить» повторяет checkout_id и согласие на устройства исходной оплаты', async () => {
+    const deviceSelection = { selected_device_limit: 5, quote_id: 'quote-1' };
+    seed(Date.now() - CONFIRM_AFTER_CREATED_MS, {
+      tariffCheckoutId: 'checkout-1',
+      deviceSelection,
+    });
+    api.balance = 19900;
+    await renderStatus();
+    fireEvent.click(await screen.findByText('checkout.confirm.cta'));
+    await waitFor(() =>
+      expect(api.purchaseTariff).toHaveBeenCalledWith(
+        7,
+        30,
+        undefined,
+        undefined,
+        'checkout-1',
+        deviceSelection,
+      ),
     );
   });
 

@@ -16,7 +16,7 @@ const GB = 1024 ** 3;
 
 const rubles = (kopeks: number) => {
   const value = kopeks / 100;
-  return value % 1 === 0 ? `${value} ₽` : `${value.toFixed(2)} ₽`;
+  return value % 1 === 0 ? `${value}\u00A0₽` : `${value.toFixed(2)}\u00A0₽`;
 };
 
 const gb = (bytes: number) => {

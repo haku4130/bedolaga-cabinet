@@ -36,6 +36,8 @@ export function useCheckout() {
   const queryClient = useQueryClient();
 
   const mutation = useMutation<CheckoutOutcome, unknown, CheckoutRequest>({
+    // Повтор после сбоя мог бы списать второй раз — решает человек.
+    retry: false,
     mutationFn: async (request) => {
       const list = await queryClient.fetchQuery({
         queryKey: ['subscriptions-list'],

@@ -50,13 +50,13 @@ const SETTING_I18N_MAP: Record<ChannelSettingKey, { label: string; desc: string 
 };
 
 function GlobalSettingsSection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const haptic = useHaptic();
   const notify = useNotify();
 
   const { data: settings, isLoading } = useQuery({
-    queryKey: ['admin-settings', 'CHANNEL'],
+    queryKey: ['admin-settings', 'CHANNEL', i18n.language],
     queryFn: () => adminSettingsApi.getSettings('CHANNEL'),
   });
 
@@ -610,8 +610,8 @@ export default function AdminChannelSubscriptions() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
           <AdminBackButton />
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-accent-500/20 p-2 text-accent-400">

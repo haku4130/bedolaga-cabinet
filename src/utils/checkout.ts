@@ -30,6 +30,12 @@ export interface PendingCheckout {
   /** Лимиты целевой подписки до оплаты — по ним видно, что докупка прошла. */
   baselineDeviceLimit: number | null;
   baselineTrafficLimitGb: number | null;
+  /**
+   * Покупка тарифа: идентификатор попытки и согласие на устройства. Ручное
+   * подтверждение повторяет их — бот не спишет дважды и выдаст оплаченный лимит.
+   */
+  tariffCheckoutId?: string | null;
+  deviceSelection?: { selected_device_limit: number; quote_id: string } | null;
   createdAt: number;
 }
 
@@ -47,6 +53,14 @@ const CHECKOUT_KINDS = new Set<CheckoutKind>(['purchase', 'renew', 'devices', 't
 
 export function savePendingCheckout(pending: PendingCheckout): void {
   safeLocal.setJson(STORAGE_KEY, pending);
+}
+
+/** Дополнить сохранённую покупку тем, что стало известно уже при оплате. */
+export function updatePendingCheckout(
+  patch: Pick<PendingCheckout, 'tariffCheckoutId' | 'deviceSelection'>,
+): void {
+  const pending = loadPendingCheckout();
+  if (pending) savePendingCheckout({ ...pending, ...patch });
 }
 
 export function clearPendingCheckout(): void {
@@ -81,6 +95,8 @@ export function loadPendingCheckout(now: number = Date.now()): PendingCheckout |
     baselineEndDate: raw.baselineEndDate ?? null,
     baselineDeviceLimit: raw.baselineDeviceLimit ?? null,
     baselineTrafficLimitGb: raw.baselineTrafficLimitGb ?? null,
+    tariffCheckoutId: raw.tariffCheckoutId ?? null,
+    deviceSelection: raw.deviceSelection ?? null,
     createdAt: raw.createdAt,
   };
 }

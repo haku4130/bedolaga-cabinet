@@ -1,3 +1,8 @@
+import { useAuthStore } from '@/store/auth';
+import { useSubscriptionMirror } from '@/hooks/useSubscriptionMirror';
+import { MirrorSelector } from '@/components/connection/MirrorSelector';
+import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
+import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
 import { uiLocale } from '@/utils/uiLocale';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,30 +33,19 @@ import {
   RefreshIcon,
   DownloadIcon,
   TrashIcon,
+  WarningIcon,
+  ClockIcon,
+  ArrowPathIcon,
 } from '../components/icons';
-import { useHaptic, usePlatform } from '../platform';
+import { useHaptic } from '../platform';
 import { resolveConnectionUrlForUi } from '../utils/connectionLink';
 import {
   getErrorMessage,
   getInsufficientBalanceError,
   getFlagEmoji,
 } from '../utils/subscriptionHelpers';
-import { openPaymentUrl } from '../utils/openPaymentUrl';
-import { useToast } from '../components/Toast';
-import {
-  isSbpFeatureDisabledError,
-  sbpIntervalLabelKey,
-  sbpUiState,
-  type SbpUiState,
-} from '../utils/sbpRecurring';
-import {
-  isLavaFeatureDisabledError,
-  lavaPeriodLabelKey,
-  lavaUiState,
-  type LavaUiState,
-} from '../utils/lavaRecurring';
-import { isRecurringFeatureOff } from '../utils/recurringFeature';
-import Twemoji from 'react-twemoji';
+import { RecurringPanels } from '../components/subscription/manage/RecurringPanels';
+import Twemoji from '@/lib/twemoji';
 import { DeviceTopupSheet } from '../components/subscription/sheets/DeviceTopupSheet';
 import { DeviceReductionSheet } from '../components/subscription/sheets/DeviceReductionSheet';
 import { TrafficTopupSheet } from '../components/subscription/sheets/TrafficTopupSheet';
@@ -63,6 +57,7 @@ import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { safeLocal } from '../utils/safeStorage';
 
 export default function Subscription() {
+  const userId = useAuthStore((state) => state.user?.id);
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { formatAmount, currencySymbol } = useCurrency();
@@ -72,8 +67,6 @@ export default function Subscription() {
   const { isDark } = useTheme();
   const g = getGlassColors(isDark);
   const haptic = useHaptic();
-  const { openLink, platform } = usePlatform();
-  const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [showDeleteSheet, setShowDeleteSheet] = useState(false);
   const destructiveConfirm = useDestructiveConfirm();
@@ -82,7 +75,7 @@ export default function Subscription() {
   const formatPrice = (kopeks: number) =>
     kopeks === 0
       ? t('subscription.free', 'Бесплатно')
-      : `${formatAmount(kopeks / 100)} ${currencySymbol}`;
+      : `${formatAmount(kopeks / 100)}\u00A0${currencySymbol}`;
 
   // Device/traffic topup state
   const [showDeviceTopup, setShowDeviceTopup] = useState(false);
@@ -100,10 +93,15 @@ export default function Subscription() {
 
   // Revoke (reissue) cooldown state
   const [revokeCooldown, setRevokeCooldown] = useState(0);
+  const [revokeDevicesFailed, setRevokeDevicesFailed] = useState(false);
   const [trafficData, setTrafficData] = useState<{
     traffic_used_gb: number;
     traffic_used_percent: number;
     is_unlimited: boolean;
+    traffic_accounting_mode?: 'legacy' | 'managed';
+    traffic_remaining_gb?: number | null;
+    base_traffic_remaining_gb?: number | null;
+    next_traffic_refresh_at?: string | null;
   } | null>(null);
 
   // Detect multi-tariff mode from cached subscriptions-list
@@ -115,14 +113,14 @@ export default function Subscription() {
   const isMultiTariff = multiSubData?.multi_tariff_enabled ?? false;
 
   const { data: subscriptionResponse, isLoading } = useQuery({
-    queryKey: ['subscription', subscriptionId],
+    queryKey: ['subscription', subscriptionId, userId],
     queryFn: () => subscriptionApi.getSubscription(subscriptionId),
     retry: false,
     staleTime: 0,
     refetchOnMount: 'always',
   });
   const { data: connectionLink, isLoading: isConnectionLinkLoading } = useQuery({
-    queryKey: ['connection-link', subscriptionId],
+    queryKey: ['connection-link', subscriptionId, userId],
     queryFn: () => subscriptionApi.getConnectionLink(subscriptionId),
     retry: false,
     staleTime: 0,
@@ -130,7 +128,7 @@ export default function Subscription() {
 
   // Extract subscription from response (null if no subscription)
   const subscription = subscriptionResponse?.subscription ?? null;
-  const displayedConnectionUrl = useMemo(
+  const canonicalConnectionUrl = useMemo(
     () =>
       resolveConnectionUrlForUi({
         mode: connectionLink?.connect_mode,
@@ -157,6 +155,13 @@ export default function Subscription() {
   const shouldHideConnectionLink =
     subscription?.hide_subscription_link || connectionLink?.hide_link;
 
+  const mirrorSelection = useSubscriptionMirror(
+    connectionLink,
+    canonicalConnectionUrl,
+    Boolean(subscription?.hide_subscription_link),
+  );
+  const displayedConnectionUrl = mirrorSelection.url;
+
   // Traffic zone (theme-aware) — called unconditionally at top level
   const usedPercent = trafficData?.traffic_used_percent ?? subscription?.traffic_used_percent ?? 0;
   const zone = useTrafficZone(usedPercent);
@@ -180,161 +185,7 @@ export default function Subscription() {
   });
   const minRenewalKopeks = minRenewalPriceKopeks(renewalOptions);
 
-  // Состояние автооплаты спрашиваем, только когда она включена: иначе бэкенд
-  // отвечает 403, и браузер печатает красную строку с полным стеком на каждый
-  // такой запрос. Ждём ответа опций — до него неизвестно, включена ли фича.
-  const featureFlagsSettled = purchaseOptionsQuery.isSuccess || purchaseOptionsQuery.isError;
-  const sbpFeatureOff = isRecurringFeatureOff(purchaseOptions, 'platega_recurrent_enabled');
-  const lavaFeatureOff = isRecurringFeatureOff(purchaseOptions, 'lava_recurrent_enabled');
-
   const isTariffsMode = purchaseOptions?.sales_mode === 'tariffs';
-
-  // SBP (Platega) recurring auto-payment status. Polls every 8s while a
-  // payment is PENDING (waiting for bank-app confirmation) so the UI flips
-  // to 'active'/'past_due' without a manual refresh; stops polling otherwise.
-  const sbpQuery = useQuery({
-    queryKey: ['sbp-recurring', subscriptionId],
-    queryFn: () => subscriptionApi.getSbpRecurring(subscriptionId),
-    enabled: !!subscription && !subscription.is_trial && featureFlagsSettled && !sbpFeatureOff,
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 8000 : false),
-  });
-  const sbpInfo = sbpQuery.data;
-  // 403 with a specific detail means the feature itself is disabled on the
-  // backend — distinct from "not resolved yet" or "other error", both of
-  // which must fail quiet (render nothing) rather than flash the 'off' state.
-  const sbpFeatureDisabled = sbpFeatureOff || isSbpFeatureDisabledError(sbpQuery.error);
-  const sbpUiStateValue: SbpUiState =
-    sbpInfo !== undefined || sbpFeatureDisabled
-      ? sbpUiState(sbpInfo, sbpFeatureDisabled)
-      : 'hidden';
-
-  const enableSbpMutation = useMutation({
-    mutationFn: () => subscriptionApi.enableSbpRecurring(subscriptionId),
-    onSuccess: (data) => {
-      if (data.redirect_url) {
-        openPaymentUrl(data.redirect_url, platform, openLink);
-      }
-      queryClient.invalidateQueries({ queryKey: ['sbp-recurring', subscriptionId] });
-      // Backend flips autopay_enabled off when SBP auto-pay is enabled.
-      queryClient.invalidateQueries({ queryKey: ['subscription', subscriptionId] });
-    },
-    onError: (error: unknown) => {
-      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
-        ?.detail;
-      showToast({
-        type: 'error',
-        title: typeof detail === 'string' ? detail : t('subscription.sbpRecurring.enableError'),
-        message: '',
-        duration: 3000,
-      });
-    },
-  });
-
-  const cancelSbpMutation = useMutation({
-    mutationFn: () => subscriptionApi.cancelSbpRecurring(subscriptionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sbp-recurring', subscriptionId] });
-      queryClient.invalidateQueries({ queryKey: ['subscription', subscriptionId] });
-      showToast({
-        type: 'success',
-        title: t('subscription.sbpRecurring.cancelled'),
-        message: '',
-        duration: 3000,
-      });
-    },
-    onError: (error: unknown) => {
-      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
-        ?.detail;
-      showToast({
-        type: 'error',
-        title: typeof detail === 'string' ? detail : t('subscription.sbpRecurring.cancelError'),
-        message: '',
-        duration: 3000,
-      });
-    },
-  });
-
-  const handleCancelSbp = async () => {
-    const confirmed = await destructiveConfirm(
-      t('subscription.sbpRecurring.confirmCancel'),
-      t('subscription.sbpRecurring.cancel'),
-    );
-    if (!confirmed) return;
-    cancelSbpMutation.mutate();
-  };
-
-  // Автопродление Lava — независимый от Platega движок с той же семантикой
-  // состояний. Поллинг раз в 8с, пока привязка PENDING (ждём оплату первого
-  // счёта), чтобы UI сам перешёл в active/past_due.
-  const lavaQuery = useQuery({
-    queryKey: ['lava-recurring', subscriptionId],
-    queryFn: () => subscriptionApi.getLavaRecurring(subscriptionId),
-    enabled: !!subscription && !subscription.is_trial && featureFlagsSettled && !lavaFeatureOff,
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 8000 : false),
-  });
-  const lavaInfo = lavaQuery.data;
-  const lavaFeatureDisabled = lavaFeatureOff || isLavaFeatureDisabledError(lavaQuery.error);
-  const lavaUiStateValue: LavaUiState =
-    lavaInfo !== undefined || lavaFeatureDisabled
-      ? lavaUiState(lavaInfo, lavaFeatureDisabled)
-      : 'hidden';
-
-  const enableLavaMutation = useMutation({
-    mutationFn: () => subscriptionApi.enableLavaRecurring(subscriptionId),
-    onSuccess: (data) => {
-      if (data.redirect_url) {
-        openPaymentUrl(data.redirect_url, platform, openLink);
-      }
-      queryClient.invalidateQueries({ queryKey: ['lava-recurring', subscriptionId] });
-      // Бэкенд снимает autopay_enabled при включении рекуррента провайдера.
-      queryClient.invalidateQueries({ queryKey: ['subscription', subscriptionId] });
-    },
-    onError: (error: unknown) => {
-      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
-        ?.detail;
-      showToast({
-        type: 'error',
-        title: typeof detail === 'string' ? detail : t('subscription.lavaRecurring.enableError'),
-        message: '',
-        duration: 3000,
-      });
-    },
-  });
-
-  const cancelLavaMutation = useMutation({
-    mutationFn: () => subscriptionApi.cancelLavaRecurring(subscriptionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['lava-recurring', subscriptionId] });
-      queryClient.invalidateQueries({ queryKey: ['subscription', subscriptionId] });
-      showToast({
-        type: 'success',
-        title: t('subscription.lavaRecurring.cancelled'),
-        message: '',
-        duration: 3000,
-      });
-    },
-    onError: (error: unknown) => {
-      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
-        ?.detail;
-      showToast({
-        type: 'error',
-        title: typeof detail === 'string' ? detail : t('subscription.lavaRecurring.cancelError'),
-        message: '',
-        duration: 3000,
-      });
-    },
-  });
-
-  const handleCancelLava = async () => {
-    const confirmed = await destructiveConfirm(
-      t('subscription.lavaRecurring.confirmCancel'),
-      t('subscription.lavaRecurring.cancel'),
-    );
-    if (!confirmed) return;
-    cancelLavaMutation.mutate();
-  };
 
   const autopayMutation = useMutation({
     mutationFn: (enabled: boolean) =>
@@ -397,6 +248,10 @@ export default function Subscription() {
         traffic_used_gb: data.traffic_used_gb,
         traffic_used_percent: data.traffic_used_percent,
         is_unlimited: data.is_unlimited,
+        traffic_accounting_mode: data.traffic_accounting_mode,
+        traffic_remaining_gb: data.traffic_remaining_gb,
+        base_traffic_remaining_gb: data.base_traffic_remaining_gb,
+        next_traffic_refresh_at: data.next_traffic_refresh_at,
       });
       safeLocal.setItem(`traffic_refresh_ts_${subscriptionId ?? 'default'}`, Date.now().toString());
       if (data.rate_limited && data.retry_after_seconds) {
@@ -450,14 +305,15 @@ export default function Subscription() {
   // Revoke (reissue) subscription mutation
   const revokeMutation = useMutation({
     mutationFn: () => subscriptionApi.revokeSubscription(subscriptionId),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      setRevokeDevicesFailed(result.devices_reset === false);
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['connection-link', subscriptionId] });
+      queryClient.invalidateQueries({ queryKey: ['appConfig', subscriptionId] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
-      // Remnawave resets device HWIDs on revoke — make sure the cabinet
-      // re-reads the now-empty device list instead of showing the stale cache.
+      // Перечитать устройства, даже если сброс прошёл частично.
       queryClient.invalidateQueries({ queryKey: ['devices', subscriptionId] });
-      haptic.notification('success');
+      haptic.notification(result.devices_reset === false ? 'warning' : 'success');
       safeLocal.setItem(`revoke_ts_${subscriptionId ?? 'default'}`, Date.now().toString());
       setRevokeCooldown(900);
     },
@@ -551,6 +407,7 @@ export default function Subscription() {
       {/* Current Subscription */}
       {subscription ? (
         (() => {
+          const unknownTraffic = hasUnknownManagedTraffic(subscription, trafficData);
           const usedGb = trafficData?.traffic_used_gb ?? subscription.traffic_used_gb;
           const isUnlimited =
             (trafficData?.is_unlimited ?? false) || subscription.traffic_limit_gb === 0;
@@ -656,21 +513,7 @@ export default function Subscription() {
                       className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]"
                       style={{ background: 'rgba(255,184,0,0.12)' }}
                     >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="rgb(var(--color-urgent-400))"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                        <line x1="12" y1="9" x2="12" y2="13" />
-                        <line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
+                      <WarningIcon className="h-4 w-4 text-urgent-400" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p
@@ -702,19 +545,7 @@ export default function Subscription() {
                       className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]"
                       style={{ background: 'rgba(var(--color-accent-400), 0.12)' }}
                     >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="rgb(var(--color-accent-400))"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
+                      <ClockIcon className="h-4 w-4 text-accent-400" />
                     </div>
                     <div className="flex-1">
                       <div
@@ -779,9 +610,11 @@ export default function Subscription() {
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] text-dark-400">
-                        {isUnlimited
-                          ? formatTraffic(usedGb)
-                          : `${formatTraffic(usedGb)} / ${formatTraffic(subscription.traffic_limit_gb)}`}
+                        {unknownTraffic
+                          ? '—'
+                          : isUnlimited
+                            ? formatTraffic(usedGb)
+                            : `${formatTraffic(usedGb)} / ${formatTraffic(subscription.traffic_limit_gb)}`}
                       </span>
                       <button
                         onClick={() => refreshTrafficMutation.mutate()}
@@ -804,13 +637,18 @@ export default function Subscription() {
                         {t(`subscription.trafficReset.${subscription.traffic_reset_mode}`)}
                       </div>
                     )}
-                  <TrafficProgressBar
-                    usedGb={usedGb}
-                    limitGb={subscription.traffic_limit_gb}
-                    percent={usedPercent}
-                    isUnlimited={isUnlimited}
-                    compact
-                  />
+                  {unknownTraffic ? (
+                    <div className="h-2" aria-hidden="true" />
+                  ) : (
+                    <TrafficProgressBar
+                      usedGb={usedGb}
+                      limitGb={subscription.traffic_limit_gb}
+                      percent={usedPercent}
+                      isUnlimited={isUnlimited}
+                      compact
+                    />
+                  )}
+                  <ManagedTrafficSummary subscription={subscription} refreshed={trafficData} />
                 </div>
               )}
             </div>
@@ -836,305 +674,71 @@ export default function Subscription() {
       )}
 
       {/* Purchase / Renewal CTA */}
-      <PurchaseCTAButton subscription={subscription} isMultiTariff={isMultiTariff} />
+      <PurchaseCTAButton
+        subscription={subscription}
+        isMultiTariff={isMultiTariff}
+        isTariffsMode={isTariffsMode}
+      />
 
       {/* Автопродление: с баланса (честно про деньги), SBP, Lava */}
-      {subscription &&
-        !subscription.is_trial &&
-        (!subscription.is_daily ||
-          sbpUiStateValue !== 'hidden' ||
-          lavaUiStateValue !== 'hidden') && (
-          <section className="space-y-2">
-            <SectionTitle>{t('manage.sections.autopay')}</SectionTitle>
-            <div className="space-y-3">
-              {/* ─── Autopay Toggle ─── */}
-              {!subscription.is_trial && !subscription.is_daily && (
-                <div
-                  className="flex items-center justify-between rounded-[14px] p-3.5"
+      {/* У суточной подписки раздел держат панели автооплаты провайдеров. */}
+      {subscription && !subscription.is_trial && (
+        <section className="space-y-2">
+          <SectionTitle>{t('manage.sections.autopay')}</SectionTitle>
+          <div className="space-y-3">
+            {/* ─── Autopay Toggle ─── */}
+            {!subscription.is_trial && !subscription.is_daily && (
+              <div
+                className="flex items-center justify-between rounded-[14px] p-3.5"
+                style={{
+                  background: g.innerBg,
+                  border: `1px solid ${g.innerBorder}`,
+                }}
+              >
+                <div>
+                  <div className="text-sm font-semibold text-dark-50">
+                    {t('subscription.autoRenewal')}
+                  </div>
+                </div>
+                <button
+                  onClick={() => autopayMutation.mutate(!subscription.autopay_enabled)}
+                  disabled={autopayMutation.isPending}
+                  role="switch"
+                  aria-checked={subscription.autopay_enabled}
+                  aria-label={t('subscription.autopay', 'Auto-payment')}
+                  className="relative h-7 w-[52px] rounded-full transition-colors duration-300"
                   style={{
-                    background: g.innerBg,
-                    border: `1px solid ${g.innerBorder}`,
+                    background: subscription.autopay_enabled ? zone.mainHex : g.textGhost,
                   }}
                 >
-                  <div>
-                    <div className="text-sm font-semibold text-dark-50">
-                      {t('subscription.autoRenewal')}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => autopayMutation.mutate(!subscription.autopay_enabled)}
-                    disabled={autopayMutation.isPending}
-                    role="switch"
-                    aria-checked={subscription.autopay_enabled}
-                    aria-label={t('subscription.autopay', 'Auto-payment')}
-                    className="relative h-7 w-[52px] rounded-full transition-colors duration-300"
-                    style={{
-                      background: subscription.autopay_enabled ? zone.mainHex : g.textGhost,
-                    }}
-                  >
-                    {/* translateX (compositor) instead of left (layout-thrash).
+                  {/* translateX (compositor) instead of left (layout-thrash).
                         Resting position pinned at left:3px; on toggles a 23px
                         slide on the GPU. */}
-                    <span
-                      className="absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-transform duration-300"
-                      style={{
-                        transform: subscription.autopay_enabled
-                          ? 'translateX(23px)'
-                          : 'translateX(0)',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
-                      }}
-                    />
-                  </button>
-                </div>
-              )}
-              {!subscription.is_daily && (
-                <BalanceAutopayHint
-                  enabled={subscription.autopay_enabled}
-                  daysBefore={subscription.autopay_days_before}
-                  balanceKopeks={purchaseOptions?.balance_kopeks}
-                  minRenewalKopeks={minRenewalKopeks}
-                  subscriptionId={subscription.id}
-                />
-              )}
-              {/* ─── SBP Recurring Auto-payment ───
-                   Sibling of the autopay toggle above, guarded ONLY by
-                   is_trial + uiState — daily-tariff subscriptions must see
-                   this block too (backend supports a day-interval charge). */}
-              {!subscription.is_trial && sbpUiStateValue !== 'hidden' && (
-                <div
-                  className="mt-3 rounded-[14px] p-3.5"
-                  style={{
-                    background: g.innerBg,
-                    border: `1px solid ${g.innerBorder}`,
-                  }}
-                >
-                  {/* Заголовок и статус слева, компактное действие справа —
-                      зеркально соседнему тогглу «Автопродление». На мобиле
-                      кнопка падает вниз на всю ширину (w-full sm:w-auto). */}
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-dark-50">
-                        {t('subscription.sbpRecurring.title')}
-                      </div>
-
-                      {sbpUiStateValue === 'off' && (
-                        <div className="mt-0.5 text-[11px] text-dark-400">
-                          {t('subscription.sbpRecurring.autopayHint')}
-                        </div>
-                      )}
-                      {sbpUiStateValue === 'pending' && (
-                        <div className="mt-0.5 text-[11px] text-dark-400">
-                          {t('subscription.sbpRecurring.statusPending')}
-                        </div>
-                      )}
-                      {sbpUiStateValue === 'active' && sbpInfo && (
-                        <>
-                          <div className="mt-0.5 text-[11px] text-dark-400">
-                            {t('subscription.sbpRecurring.amountPerInterval', {
-                              amount: formatAmount((sbpInfo.amount_kopeks ?? 0) / 100),
-                              interval: t(sbpIntervalLabelKey(sbpInfo.interval)),
-                            })}
-                          </div>
-                          {sbpInfo.next_charge_at && (
-                            <div className="mt-0.5 text-[11px] text-dark-400">
-                              {t('subscription.sbpRecurring.nextCharge', {
-                                date: new Date(sbpInfo.next_charge_at).toLocaleDateString(
-                                  uiLocale(),
-                                  {
-                                    day: '2-digit',
-                                    month: '2-digit',
-                                    year: 'numeric',
-                                  },
-                                ),
-                              })}
-                            </div>
-                          )}
-                        </>
-                      )}
-                      {sbpUiStateValue === 'past_due' && (
-                        <div className="mt-0.5 text-[11px] font-medium text-warning-400">
-                          {t('subscription.sbpRecurring.statusPastDue')}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                      {sbpUiStateValue === 'off' && (
-                        <button
-                          onClick={() => enableSbpMutation.mutate()}
-                          disabled={enableSbpMutation.isPending}
-                          className="w-full whitespace-nowrap rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-medium text-on-accent transition-opacity disabled:opacity-50 sm:w-auto"
-                        >
-                          {enableSbpMutation.isPending ? (
-                            <span className="mx-auto block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                          ) : (
-                            t('subscription.sbpRecurring.connect')
-                          )}
-                        </button>
-                      )}
-
-                      {sbpUiStateValue === 'pending' && (
-                        <>
-                          {sbpInfo?.redirect_url && (
-                            <button
-                              onClick={() => {
-                                if (sbpInfo.redirect_url) {
-                                  openPaymentUrl(sbpInfo.redirect_url, platform, openLink);
-                                }
-                              }}
-                              className="w-full whitespace-nowrap rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-medium text-on-accent transition-opacity sm:w-auto"
-                            >
-                              {t('subscription.sbpRecurring.confirmInBank')}
-                            </button>
-                          )}
-                          <button
-                            onClick={handleCancelSbp}
-                            disabled={cancelSbpMutation.isPending}
-                            className="text-[11px] font-medium transition-colors disabled:opacity-50 sm:text-right"
-                            style={{ color: 'rgb(var(--color-critical-500))' }}
-                          >
-                            {t('subscription.sbpRecurring.cancel')}
-                          </button>
-                        </>
-                      )}
-
-                      {(sbpUiStateValue === 'active' || sbpUiStateValue === 'past_due') && (
-                        <button
-                          onClick={handleCancelSbp}
-                          disabled={cancelSbpMutation.isPending}
-                          className="w-full whitespace-nowrap rounded-xl border border-error-500/30 bg-error-500/10 px-5 py-2.5 text-sm font-medium text-error-400 transition-colors hover:bg-error-500/20 disabled:opacity-50 sm:w-auto"
-                        >
-                          {t('subscription.sbpRecurring.cancel')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-              {/* ─── Автопродление Lava ───
-                   Независимый от Platega движок: сиблинг того же тоггла, те же
-                   состояния. Период задан продуктом в кабинете Lava и приезжает
-                   числом дней, поэтому подпись строится из charge_days. */}
-              {!subscription.is_trial && lavaUiStateValue !== 'hidden' && (
-                <div
-                  className="mt-3 rounded-[14px] p-3.5"
-                  style={{
-                    background: g.innerBg,
-                    border: `1px solid ${g.innerBorder}`,
-                  }}
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-dark-50">
-                        {t('subscription.lavaRecurring.title')}
-                      </div>
-
-                      {lavaUiStateValue === 'off' && (
-                        <div className="mt-0.5 text-[11px] text-dark-400">
-                          {t('subscription.lavaRecurring.autopayHint')}
-                        </div>
-                      )}
-                      {lavaUiStateValue === 'pending' && (
-                        <div className="mt-0.5 text-[11px] text-dark-400">
-                          {t('subscription.lavaRecurring.statusPending')}
-                        </div>
-                      )}
-                      {lavaUiStateValue === 'active' && lavaInfo && (
-                        <>
-                          <div className="mt-0.5 text-[11px] text-dark-400">
-                            {(() => {
-                              const periodKey = lavaPeriodLabelKey(lavaInfo.charge_days);
-                              const amount = formatAmount((lavaInfo.amount_kopeks ?? 0) / 100);
-                              return periodKey
-                                ? t('subscription.lavaRecurring.amountPerPeriod', {
-                                    amount,
-                                    period: t(periodKey),
-                                  })
-                                : t('subscription.lavaRecurring.amountPerDays', {
-                                    amount,
-                                    days: lavaInfo.charge_days ?? 0,
-                                  });
-                            })()}
-                          </div>
-                          {lavaInfo.next_charge_at && (
-                            <div className="mt-0.5 text-[11px] text-dark-400">
-                              {t('subscription.lavaRecurring.nextCharge', {
-                                date: new Date(lavaInfo.next_charge_at).toLocaleDateString(
-                                  uiLocale(),
-                                  {
-                                    day: '2-digit',
-                                    month: '2-digit',
-                                    year: 'numeric',
-                                  },
-                                ),
-                              })}
-                            </div>
-                          )}
-                        </>
-                      )}
-                      {lavaUiStateValue === 'past_due' && (
-                        <div className="mt-0.5 text-[11px] font-medium text-warning-400">
-                          {t('subscription.lavaRecurring.statusPastDue')}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                      {lavaUiStateValue === 'off' && (
-                        <button
-                          onClick={() => enableLavaMutation.mutate()}
-                          disabled={enableLavaMutation.isPending}
-                          className="w-full whitespace-nowrap rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-medium text-on-accent transition-opacity disabled:opacity-50 sm:w-auto"
-                        >
-                          {enableLavaMutation.isPending ? (
-                            <span className="mx-auto block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                          ) : (
-                            t('subscription.lavaRecurring.connect')
-                          )}
-                        </button>
-                      )}
-
-                      {lavaUiStateValue === 'pending' && (
-                        <>
-                          {lavaInfo?.redirect_url && (
-                            <button
-                              onClick={() => {
-                                if (lavaInfo.redirect_url) {
-                                  openPaymentUrl(lavaInfo.redirect_url, platform, openLink);
-                                }
-                              }}
-                              className="w-full whitespace-nowrap rounded-xl bg-accent-500 px-5 py-2.5 text-sm font-medium text-on-accent transition-opacity sm:w-auto"
-                            >
-                              {t('subscription.lavaRecurring.payFirst')}
-                            </button>
-                          )}
-                          <button
-                            onClick={handleCancelLava}
-                            disabled={cancelLavaMutation.isPending}
-                            className="text-[11px] font-medium transition-colors disabled:opacity-50 sm:text-right"
-                            style={{ color: 'rgb(var(--color-critical-500))' }}
-                          >
-                            {t('subscription.lavaRecurring.cancel')}
-                          </button>
-                        </>
-                      )}
-
-                      {(lavaUiStateValue === 'active' || lavaUiStateValue === 'past_due') && (
-                        <button
-                          onClick={handleCancelLava}
-                          disabled={cancelLavaMutation.isPending}
-                          className="w-full whitespace-nowrap rounded-xl border border-error-500/30 bg-error-500/10 px-5 py-2.5 text-sm font-medium text-error-400 transition-colors hover:bg-error-500/20 disabled:opacity-50 sm:w-auto"
-                        >
-                          {t('subscription.lavaRecurring.cancel')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
+                  <span
+                    className="absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-transform duration-300"
+                    style={{
+                      transform: subscription.autopay_enabled
+                        ? 'translateX(23px)'
+                        : 'translateX(0)',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                    }}
+                  />
+                </button>
+              </div>
+            )}
+            {!subscription.is_daily && (
+              <BalanceAutopayHint
+                enabled={subscription.autopay_enabled}
+                daysBefore={subscription.autopay_days_before}
+                balanceKopeks={purchaseOptions?.balance_kopeks}
+                minRenewalKopeks={minRenewalKopeks}
+                subscriptionId={subscription.id}
+              />
+            )}
+            <RecurringPanels subscription={subscription} subscriptionId={subscriptionId} />
+          </div>
+        </section>
+      )}
 
       {/* Daily Subscription Pause */}
       {subscription && subscription.is_daily && !subscription.is_trial && (
@@ -1415,7 +1019,8 @@ export default function Subscription() {
           )}
           {/* ─── Subscription URL ─── */}
           {displayedConnectionUrl && !shouldHideConnectionLink && (
-            <div className="mb-5 flex gap-2">
+            <div className="mb-5 flex flex-wrap gap-2">
+              <MirrorSelector selection={mirrorSelection} />
               <code
                 className="block min-w-0 flex-1 truncate whitespace-nowrap rounded-[10px] px-3 py-2 font-mono text-[11px] text-dark-400"
                 style={{
@@ -1578,23 +1183,16 @@ export default function Subscription() {
                   {revokeMutation.isPending ? (
                     <div className="h-5 w-5 animate-spin rounded-full border-2 border-warning-400/30 border-t-amber-400" />
                   ) : (
-                    <svg
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182"
-                      />
-                    </svg>
+                    <ArrowPathIcon className="h-5 w-5" />
                   )}
                 </div>
               </div>
             </button>
+            {revokeDevicesFailed && (
+              <p role="status" className="mt-2 text-sm text-warning-400">
+                {t('subscription.revoke.partialWarning')}
+              </p>
+            )}
             {revokeMutation.error && (
               <p className="mt-2 text-sm text-error-400">{getErrorMessage(revokeMutation.error)}</p>
             )}

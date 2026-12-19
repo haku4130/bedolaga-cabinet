@@ -1,9 +1,16 @@
+import PaymentPhoneInput, {
+  requiresPaymentPhone,
+  isValidPaymentPhone,
+} from '@/components/PaymentPhoneInput';
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
 
+import { useAuthStore } from '../store/auth';
 import { balanceApi } from '../api/balance';
 import { useCurrency } from '../hooks/useCurrency';
 import { checkRateLimit, getRateLimitResetTime, RATE_LIMIT_KEYS } from '../utils/rateLimit';
@@ -150,12 +157,22 @@ export default function TopUpAmount() {
   };
 
   const initialDisplayAmount = getInitialAmount();
+  const userEmail = useAuthStore((state) => state.user?.email);
+  const [paymentEmail, setPaymentEmail] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const customerEmail = paymentEmail ?? userEmail ?? '';
   const [amount, setAmount] = useState(initialDisplayAmount);
   const [error, setError] = useState<string | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(
     getPreferredOptionId(method?.options),
   );
+  const [paymentPhone, setPaymentPhone] = useState('');
+  const needsPaymentPhone = requiresPaymentPhone(method?.id, selectedOption);
+  useEffect(() => {
+    setPaymentPhone('');
+  }, [method?.id, selectedOption]);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  const [qrPayload, setQrPayload] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
   // Canonical RUB amount when the user picked a quick-amount chip. The input shows a
@@ -215,7 +232,7 @@ export default function TopUpAmount() {
     },
     onError: (err: unknown) => {
       haptic.notification('error');
-      setError(getApiErrorMessage(err, t('balance.errors.invoiceFailed')));
+      setError(getLocalizedApiErrorMessage(err, t('balance.errors.invoiceFailed'), t));
     },
   });
 
@@ -228,12 +245,29 @@ export default function TopUpAmount() {
       amount_rubles: number;
       status: string;
       expires_at: string | null;
+      qr_payload?: string | null;
     },
     unknown,
     number
   >({
     mutationFn: (amountKopeks: number) => {
       if (!method) throw new Error('Method not loaded');
+      if (method.id === 'antilopay') {
+        return balanceApi.createTopUp(
+          amountKopeks,
+          method.id,
+          selectedOption || undefined,
+          customerEmail.trim(),
+        );
+      }
+      if (needsPaymentPhone)
+        return balanceApi.createTopUp(
+          amountKopeks,
+          method.id,
+          selectedOption || undefined,
+          undefined,
+          paymentPhone.trim(),
+        );
       return balanceApi.createTopUp(amountKopeks, method.id, selectedOption || undefined);
     },
     onSuccess: (data) => {
@@ -244,7 +278,7 @@ export default function TopUpAmount() {
         if (method && data.payment_id) {
           const methodKey = method.id.toLowerCase().replace(/-/g, '_');
           const displayName =
-            t(`balance.paymentMethods.${methodKey}.name`, { defaultValue: '' }) || method.name;
+            method.name || t(`balance.paymentMethods.${methodKey}.name`, { defaultValue: '' });
           saveTopUpPendingInfo({
             amount_kopeks: data.amount_kopeks,
             method_id: method.id,
@@ -270,6 +304,13 @@ export default function TopUpAmount() {
           lowerUrl.startsWith('https://t.me/') ||
           lowerUrl.startsWith('http://t.me/') ||
           lowerUrl.startsWith('tg://');
+        // Свой экран оплаты: QR показываем здесь же — уводить на страницу провайдера незачем.
+        if (data.qr_payload) {
+          setQrPayload(data.qr_payload);
+          setPaymentUrl(redirectUrl);
+          return;
+        }
+
         if (method?.open_url_direct && !isTelegramDeepLink) {
           // In the Telegram WebView, same-container navigation to the provider page breaks
           // when it hands off to a bank app via a custom scheme (SBP) — Android shows
@@ -289,7 +330,9 @@ export default function TopUpAmount() {
     onError: (err: unknown) => {
       const detail = getApiErrorMessage(err, '');
       setError(
-        detail.includes('not yet implemented') ? t('balance.useBot') : detail || t('common.error'),
+        detail.includes('not yet implemented')
+          ? t('balance.useBot')
+          : getLocalizedApiErrorMessage(err, t('common.error'), t),
       );
     },
   });
@@ -321,12 +364,14 @@ export default function TopUpAmount() {
 
   const hasOptions = method.options && method.options.length > 0;
   const orderedOptions = sortOptionsWithSbpFirst(method.options);
-  const minRubles = method.min_amount_kopeks / 100;
+  const selectedOptionMinimum =
+    method.options?.find((option) => option.id === selectedOption)?.min_amount_kopeks ?? 0;
+  const minRubles = Math.max(method.min_amount_kopeks, selectedOptionMinimum) / 100;
   const maxRubles = method.max_amount_kopeks / 100;
   const methodKey = method.id.toLowerCase().replace(/-/g, '_');
   const isStarsMethod = methodKey.includes('stars');
   const methodName =
-    t(`balance.paymentMethods.${methodKey}.name`, { defaultValue: '' }) || method.name;
+    method.name || t(`balance.paymentMethods.${methodKey}.name`, { defaultValue: '' });
 
   const checkoutPayment = isCheckout
     ? checkoutPaymentKopeks(initialAmountRubles ?? 0, method)
@@ -336,6 +381,19 @@ export default function TopUpAmount() {
     if (!checkoutPayment) return;
     setError(null);
     setPaymentUrl(null);
+    setQrPayload(null);
+    if (needsPaymentPhone && !isValidPaymentPhone(paymentPhone)) {
+      setError(t('balance.paymentPhoneInvalid'));
+      return;
+    }
+    if (
+      method.id === 'antilopay' &&
+      (!customerEmail.trim() || !emailRef.current?.checkValidity())
+    ) {
+      setError(t('balance.paymentEmailInvalid'));
+      emailRef.current?.focus();
+      return;
+    }
     if (!checkRateLimit(RATE_LIMIT_KEYS.PAYMENT, 3, 30000)) {
       setError(
         t('balance.errors.rateLimit', { seconds: getRateLimitResetTime(RATE_LIMIT_KEYS.PAYMENT) }),
@@ -356,7 +414,20 @@ export default function TopUpAmount() {
   const handleSubmit = () => {
     setError(null);
     setPaymentUrl(null);
+    setQrPayload(null);
     inputRef.current?.blur();
+    if (needsPaymentPhone && !isValidPaymentPhone(paymentPhone)) {
+      setError(t('balance.paymentPhoneInvalid'));
+      return;
+    }
+    if (
+      method.id === 'antilopay' &&
+      (!customerEmail.trim() || !emailRef.current?.checkValidity())
+    ) {
+      setError(t('balance.paymentEmailInvalid'));
+      emailRef.current?.focus();
+      return;
+    }
 
     if (!checkRateLimit(RATE_LIMIT_KEYS.PAYMENT, 3, 30000)) {
       setError(
@@ -405,12 +476,13 @@ export default function TopUpAmount() {
       return;
     }
 
-    // Round for exact sources; ceil a hand-typed amount so float noise never lands sub-kopeck
-    // under the chosen value.
+    // Round exact sources; ceil genuine fractional kopeks for hand-typed FX amounts.
+    // Remove only floating-point noise at this magnitude (e.g. 6407.000000000001).
+    const kopeks = canonicalRubles * 100;
     const amountKopeks =
       targetCurrency === 'RUB' || usingPrefill || usingQuick
-        ? Math.round(canonicalRubles * 100)
-        : Math.ceil(canonicalRubles * 100);
+        ? Math.round(kopeks)
+        : Math.ceil(kopeks - Number.EPSILON * Math.abs(kopeks));
     if (isStarsMethod) {
       starsPaymentMutation.mutate(amountKopeks);
     } else {
@@ -481,7 +553,7 @@ export default function TopUpAmount() {
           <p className="text-sm text-dark-400">
             {isCheckout
               ? (pendingCheckout?.label ?? methodName)
-              : `${formatAmount(minRubles, 0)} – ${formatAmount(maxRubles, 0)} ${currencySymbol}`}
+              : `${formatAmount(minRubles, 0)} – ${formatAmount(maxRubles, 0)}\u00A0${currencySymbol}`}
           </p>
         </div>
       </motion.div>
@@ -514,19 +586,50 @@ export default function TopUpAmount() {
         </motion.div>
       )}
 
+      {needsPaymentPhone && <PaymentPhoneInput value={paymentPhone} onChange={setPaymentPhone} />}
+
+      {method.id === 'antilopay' && (
+        <motion.div variants={staggerItem} className="space-y-2">
+          <label htmlFor="payment-email" className="text-sm font-medium text-dark-400">
+            {t('balance.paymentEmail')}
+          </label>
+          <input
+            ref={emailRef}
+            id="payment-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            value={customerEmail}
+            onChange={(event) => {
+              setPaymentEmail(event.target.value);
+              setError(null);
+            }}
+            aria-describedby="payment-email-help"
+            className="input w-full"
+          />
+          <p id="payment-email-help" className="text-sm text-dark-400">
+            {t('balance.paymentEmailHelp')}
+          </p>
+        </motion.div>
+      )}
+
       {isCheckout && checkoutPayment && (
         <motion.div variants={staggerItem} className="space-y-3">
           <div className="flex items-center justify-between rounded-2xl border border-dark-700/50 bg-dark-800/70 px-4 py-4">
             <span className="text-sm text-dark-400">{t('checkout.toPay')}</span>
             <span className="text-xl font-bold text-dark-50">
-              {formatAmount(checkoutPayment.kopeks / 100)} {currencySymbol}
+              {formatAmount(checkoutPayment.kopeks / 100)}
+              {'\u00A0'}
+              {currencySymbol}
             </span>
           </div>
           {checkoutPayment.raisedToMin && (
             <p className="text-sm text-dark-400">
               {t('checkout.raisedToMin', {
-                min: `${formatAmount(minRubles, 0)} ${currencySymbol}`,
-                rest: `${formatAmount(checkoutPayment.kopeks / 100 - (initialAmountRubles ?? 0))} ${currencySymbol}`,
+                min: `${formatAmount(minRubles, 0)}\u00A0${currencySymbol}`,
+                rest: `${formatAmount(checkoutPayment.kopeks / 100 - (initialAmountRubles ?? 0))}\u00A0${currencySymbol}`,
               })}
             </p>
           )}
@@ -540,7 +643,7 @@ export default function TopUpAmount() {
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : (
               t('checkout.pay', {
-                amount: `${formatAmount(checkoutPayment.kopeks / 100)} ${currencySymbol}`,
+                amount: `${formatAmount(checkoutPayment.kopeks / 100)}\u00A0${currencySymbol}`,
               })
             )}
           </button>
@@ -625,6 +728,18 @@ export default function TopUpAmount() {
                       setAmount(val);
                       setQuickRub(a);
                       inputRef.current?.blur();
+                      if (needsPaymentPhone && !isValidPaymentPhone(paymentPhone)) {
+                        setError(t('balance.paymentPhoneInvalid'));
+                        return;
+                      }
+                      if (
+                        method.id === 'antilopay' &&
+                        (!customerEmail.trim() || !emailRef.current?.checkValidity())
+                      ) {
+                        setError(t('balance.paymentEmailInvalid'));
+                        emailRef.current?.focus();
+                        return;
+                      }
                     }}
                     hover
                     glow={isSelected}
@@ -672,7 +787,21 @@ export default function TopUpAmount() {
             <span className="font-semibold">{t('balance.paymentReady')}</span>
           </div>
 
-          <p className="text-sm text-dark-400">{t('balance.clickToOpenPayment')}</p>
+          {qrPayload ? (
+            <div className="flex flex-col items-center gap-2">
+              <div className="rounded-xl bg-white p-3" data-testid="topup-qr">
+                <QRCodeSVG value={qrPayload} size={192} level="M" includeMargin={false} />
+              </div>
+              <p className="text-center text-sm text-dark-400">
+                {t(
+                  'balance.scanQrToPay',
+                  'Отсканируйте QR-код в приложении банка или откройте оплату',
+                )}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-dark-400">{t('balance.clickToOpenPayment')}</p>
+          )}
 
           <button
             type="button"

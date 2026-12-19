@@ -1,3 +1,4 @@
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -32,7 +33,7 @@ export const LINK_TELEGRAM_STATE_KEY = 'link_telegram_state';
 const LINK_SCRIPT_LOAD_TIMEOUT_MS = 8000;
 
 /** Telegram account linking widget (browser only). Supports OIDC popup and legacy widget. */
-function TelegramLinkWidget() {
+export function TelegramLinkWidget() {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -100,7 +101,11 @@ function TelegramLinkWidget() {
       if (mountedRef.current) {
         showToast({
           type: 'error',
-          message: getErrorDetail(err) || t('profile.accounts.linkError'),
+          message: getLocalizedApiErrorMessage(
+            err,
+            getErrorDetail(err) || t('profile.accounts.linkError'),
+            t,
+          ),
         });
       }
     } finally {
@@ -182,7 +187,11 @@ function TelegramLinkWidget() {
       if (mountedRef.current) {
         showToast({
           type: 'error',
-          message: getErrorDetail(err) || t('profile.accounts.linkError'),
+          message: getLocalizedApiErrorMessage(
+            err,
+            getErrorDetail(err) || t('profile.accounts.linkError'),
+            t,
+          ),
         });
       }
     }
@@ -241,8 +250,12 @@ function TelegramLinkWidget() {
 
   // Script failed to load - show unavailable message with bot link
   if (scriptFailed) {
+    // Свой key: без него React отдавал подсказке тот же <div>, что был
+    // контейнером виджета, а уборка виджета вручную чистит этот контейнер —
+    // подсказка и ссылка на бота появлялись и тут же пропадали, карточка
+    // оставалась пустой (в РФ без VPN telegram.org часто не грузится).
     return (
-      <div className="flex max-w-[200px] flex-col items-center gap-1.5">
+      <div key="telegram-fallback" className="flex max-w-[200px] flex-col items-center gap-1.5">
         <p className="break-words text-center text-xs text-dark-400">
           {t('profile.accounts.telegramLinkUnavailable')}
         </p>
@@ -279,7 +292,7 @@ function TelegramLinkWidget() {
     );
   }
 
-  return <div ref={containerRef} className="flex items-center" />;
+  return <div key="telegram-widget" ref={containerRef} className="flex items-center" />;
 }
 
 function LoadingSkeleton() {
@@ -436,7 +449,7 @@ export default function ConnectedAccounts() {
       } else if (detail.includes('already have a verified email')) {
         setEmailError(t('profile.alreadyHaveEmail'));
       } else {
-        setEmailError(detail || t('common.error'));
+        setEmailError(getLocalizedApiErrorMessage(err, t('common.error'), t));
       }
       setEmailSuccess(null);
     },
@@ -450,7 +463,7 @@ export default function ConnectedAccounts() {
       }
     },
     onError: (err: unknown) => {
-      setEmailError(getApiErrorMessage(err, t('profile.emailMergeCodeInvalid')));
+      setEmailError(getLocalizedApiErrorMessage(err, t('profile.emailMergeCodeInvalid'), t));
     },
   });
 
@@ -543,7 +556,11 @@ export default function ConnectedAccounts() {
     } catch (err: unknown) {
       showToast({
         type: 'error',
-        message: getErrorDetail(err) || t('profile.accounts.linkError'),
+        message: getLocalizedApiErrorMessage(
+          err,
+          getErrorDetail(err) || t('profile.accounts.linkError'),
+          t,
+        ),
       });
       setLinkingProvider(null);
     }
@@ -564,7 +581,14 @@ export default function ConnectedAccounts() {
         showToast({ type: 'success', message: t('profile.accounts.linkSuccess') });
       }
     } catch (err: unknown) {
-      showToast({ type: 'error', message: getErrorDetail(err) || t('profile.accounts.linkError') });
+      showToast({
+        type: 'error',
+        message: getLocalizedApiErrorMessage(
+          err,
+          getErrorDetail(err) || t('profile.accounts.linkError'),
+          t,
+        ),
+      });
     } finally {
       setLinkingProvider(null);
     }
@@ -794,7 +818,7 @@ export default function ConnectedAccounts() {
                         <form onSubmit={handleEmailSubmit} className="space-y-3">
                           <div>
                             <label htmlFor="email-link-input" className="label">
-                              Email
+                              {t('auth.email')}
                             </label>
                             <input
                               id="email-link-input"

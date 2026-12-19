@@ -38,6 +38,8 @@ const pending = (overrides: Partial<PendingCheckout> = {}): PendingCheckout => (
   devices: null,
   baselineDeviceLimit: null,
   baselineTrafficLimitGb: null,
+  tariffCheckoutId: null,
+  deviceSelection: null,
   createdAt: NOW,
   ...overrides,
 });

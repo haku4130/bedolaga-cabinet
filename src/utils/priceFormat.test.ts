@@ -3,19 +3,24 @@ import { fixedMoney, tidyPriceLabel } from './priceFormat';
 
 describe('fixedMoney', () => {
   it('целую сумму пишет без копеек', () => {
-    expect(fixedMoney(109)).toBe('109');
-    expect(fixedMoney(0)).toBe('0');
-    expect(fixedMoney(1999.001)).toBe('1999');
+    expect(fixedMoney(109, 2, 'en-US')).toBe('109');
+    expect(fixedMoney(0, 2, 'en-US')).toBe('0');
+    expect(fixedMoney(1999.001, 2, 'en-US')).toBe('1,999');
   });
 
   it('дробную — с двумя знаками', () => {
-    expect(fixedMoney(193.33)).toBe('193.33');
-    expect(fixedMoney(452.5)).toBe('452.50');
+    expect(fixedMoney(193.33, 2, 'en-US')).toBe('193.33');
+    expect(fixedMoney(452.5, 2, 'en-US')).toBe('452.50');
+  });
+
+  it('по правилам языка: разряды и запятая на русском', () => {
+    expect(fixedMoney(1999.001, 2, 'ru-RU')).toBe('1\u00A0999');
+    expect(fixedMoney(193.33, 2, 'ru-RU')).toBe('193,33');
   });
 
   it('уважает заданную точность', () => {
-    expect(fixedMoney(75, 0)).toBe('75');
-    expect(fixedMoney(75.4, 0)).toBe('75');
+    expect(fixedMoney(75, 0, 'en-US')).toBe('75');
+    expect(fixedMoney(75.4, 0, 'en-US')).toBe('75');
   });
 });
 

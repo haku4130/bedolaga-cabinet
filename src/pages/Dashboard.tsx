@@ -10,7 +10,7 @@ import { referralApi } from '../api/referral';
 import { balanceApi } from '../api/balance';
 import { giftApi } from '../api/gift';
 import { API } from '../config/constants';
-import { getApiErrorMessage } from '../utils/api-error';
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { getHomeState, isNewUserState, minPlanPriceKopeks } from '../utils/homeState';
 import {
   clearPendingCheckout,
@@ -21,6 +21,7 @@ import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { useTrafficAutoRefresh } from '../hooks/useTrafficAutoRefresh';
 import { useWelcomeSheet } from '../hooks/useWelcomeSheet';
 import PendingGiftCard from '../components/dashboard/PendingGiftCard';
+import ReminderCards from '../components/dashboard/ReminderCards';
 import SubscriptionCardExpired from '../components/dashboard/SubscriptionCardExpired';
 import { HomeHero } from '../components/dashboard/home/HomeHero';
 import { HomeQuickTiles } from '../components/dashboard/home/HomeQuickTiles';
@@ -137,7 +138,7 @@ export default function Dashboard() {
       refreshUser();
     },
     onError: (error: unknown) => {
-      setTrialError(getApiErrorMessage(error, t('common.error')));
+      setTrialError(getLocalizedApiErrorMessage(error, t('common.error'), t));
     },
   });
 
@@ -234,6 +235,9 @@ export default function Dashboard() {
       </div>
 
       {renderHero()}
+
+      {/* Напоминания (админка → Напоминания) */}
+      <ReminderCards />
 
       <HomeQuickTiles
         balanceRubles={balanceData?.balance_rubles}

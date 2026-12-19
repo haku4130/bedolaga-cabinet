@@ -1,9 +1,13 @@
+import { formatDecimal } from './formatNumber';
+import { uiLocale } from './uiLocale';
+
 /**
- * Сумма для показа: копейки пишем, только когда они есть — «109 ₽», но «193.33 ₽».
+ * Сумма для показа по правилам языка; копейки пишем, только когда они есть —
+ * «109 ₽», но «193,33 ₽».
  */
-export function fixedMoney(amount: number, decimals = 2): string {
-  const fixed = amount.toFixed(decimals);
-  return decimals > 0 && Number.isInteger(Number(fixed)) ? Number(fixed).toFixed(0) : fixed;
+export function fixedMoney(amount: number, decimals = 2, locale: string = uiLocale()): string {
+  const whole = decimals > 0 && Number.isInteger(Number(amount.toFixed(decimals)));
+  return formatDecimal(amount, whole ? 0 : decimals, locale);
 }
 
 /** То же для готовых подписей цен от бота («109.00 ₽» → «109 ₽»). */

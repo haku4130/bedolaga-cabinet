@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import type { Subscription } from '@/types';
 import { PrimaryLink, SecondaryLink } from './heroActions';
 import { useHomeFormat } from './useHomeFormat';
+import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 
 interface ActiveHeroProps {
   state: 'active' | 'active_no_devices' | 'expiring';
@@ -92,7 +93,7 @@ export function ActiveHero({ state, subscription: sub, connectedDevices }: Activ
         </div>
       )}
 
-      {sub.traffic_limit_gb > 0 && (
+      {sub.traffic_limit_gb > 0 && !hasUnknownManagedTraffic(sub) && (
         <div className="space-y-1.5" data-testid="home-traffic">
           <div className="flex justify-between text-sm">
             <span className="font-semibold text-dark-100">{t('home.traffic')}</span>

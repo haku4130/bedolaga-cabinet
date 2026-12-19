@@ -1,3 +1,8 @@
+import PaymentPhoneInput, {
+  requiresPaymentPhone,
+  isValidPaymentPhone,
+} from '@/components/PaymentPhoneInput';
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'react-router';
@@ -8,7 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import DOMPurify from 'dompurify';
 import { landingApi } from '../api/landings';
 import { pickBestValue } from '../utils/bestValue';
-import { BestValueBadge } from '../components/subscription/BestValueBadge';
+import { BestValueBadge, bestValueFrame } from '../components/subscription/BestValueBadge';
 import type {
   LandingConfig,
   LandingTariff,
@@ -20,10 +25,16 @@ import {
   BackgroundRenderer,
   StaticBackgroundRenderer,
 } from '../components/backgrounds/BackgroundRenderer';
-import { CheckCircleIcon, CheckIcon, DevicesIcon, DownloadIcon } from '@/components/icons';
+import {
+  CheckCircleIcon,
+  CheckIcon,
+  DevicesIcon,
+  DownloadIcon,
+  WarningCircleIcon,
+} from '@/components/icons';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { cn } from '../lib/utils';
-import { getApiErrorMessage } from '../utils/api-error';
+
 import { getPendingCampaignSlug } from '../utils/campaign';
 import { readContactPrefill, stripContactFromUrl } from '../utils/contactPrefill';
 import { formatPrice } from '../utils/format';
@@ -77,19 +88,7 @@ function ErrorState({ message }: { message: string }) {
     <div className="flex min-h-dvh items-center justify-center bg-dark-950 px-4">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-error-500/10">
-          <svg
-            className="h-8 w-8 text-error-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.5}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
-            />
-          </svg>
+          <WarningCircleIcon className="h-8 w-8 text-error-400" />
         </div>
         <h2 className="text-lg font-semibold text-dark-50">{t('landing.error', 'Error')}</h2>
         <p className="text-sm text-dark-300">{message}</p>
@@ -274,20 +273,21 @@ function TariffCard({
       aria-checked={isSelected}
       onClick={onSelect}
       className={cn(
-        'relative flex w-full flex-col rounded-2xl border p-5 text-start transition-all duration-200',
-        isSelected
-          ? 'border-accent-500/50 bg-accent-500/5 ring-1 ring-accent-500/25'
-          : 'border-dark-800/50 bg-dark-900/50 hover:border-dark-700/50 hover:bg-dark-800/30',
+        'relative flex w-full flex-col rounded-2xl p-5 text-start transition-all duration-200',
+        tariff.is_highlighted
+          ? cn(bestValueFrame(isSelected), isSelected ? 'bg-accent-500/5' : 'bg-dark-900/50')
+          : isSelected
+            ? 'border border-accent-500/50 bg-accent-500/5 ring-1 ring-accent-500/25'
+            : 'border border-dark-800/50 bg-dark-900/50 hover:border-dark-700/50 hover:bg-dark-800/30',
       )}
     >
+      {/* Отметка оператора первой строкой, как в покупке и продлении: этот тариф
+          выбран сразу — подпись объясняет почему. */}
+      {tariff.is_highlighted && <BestValueBadge className="mb-3 self-start" />}
       {/* Header */}
-      <div className="mb-3 flex items-start justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-dark-50">{tariff.name}</h3>
-            {/* Отметка оператора: этот тариф выбран сразу — подпись объясняет почему. */}
-            {tariff.is_highlighted && <BestValueBadge />}
-          </div>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-dark-50">{tariff.name}</h3>
           {tariff.description && (
             <p className="mt-0.5 text-xs text-dark-400">{tariff.description}</p>
           )}
@@ -453,6 +453,7 @@ function SummaryCard({
   isSubmitting,
   canSubmit,
   stickyPayButton = false,
+  focusPaymentPhone = false,
   submitError,
   onSubmit,
 }: {
@@ -463,6 +464,7 @@ function SummaryCard({
   isSubmitting: boolean;
   canSubmit: boolean;
   stickyPayButton?: boolean;
+  focusPaymentPhone?: boolean;
   submitError: string | null;
   onSubmit: () => void;
 }) {
@@ -570,7 +572,9 @@ function SummaryCard({
               type="button"
               onClick={() => {
                 if (!canSubmit || isSubmitting) {
-                  const el = document.getElementById('contact-input');
+                  const el = focusPaymentPhone
+                    ? document.querySelector<HTMLInputElement>('[data-payment-phone]')
+                    : document.getElementById('contact-input');
                   if (el) {
                     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     el.classList.add('!border-error-500', '!ring-2', '!ring-error-500/50');
@@ -613,7 +617,9 @@ function SummaryCard({
           type="button"
           onClick={() => {
             if (!canSubmit || isSubmitting) {
-              const el = document.getElementById('contact-input');
+              const el = focusPaymentPhone
+                ? document.querySelector<HTMLInputElement>('[data-payment-phone]')
+                : document.getElementById('contact-input');
               if (el) {
                 el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 el.classList.add('!border-error-500', '!ring-2', '!ring-error-500/50');
@@ -846,6 +852,11 @@ export default function QuickPurchase() {
   const [giftMessage, setGiftMessage] = useState('');
   const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
   const [selectedSubOption, setSelectedSubOption] = useState<string | null>(null);
+  const [paymentPhone, setPaymentPhone] = useState('');
+  const needsPaymentPhone = requiresPaymentPhone(selectedMethod, selectedSubOption);
+  useEffect(() => {
+    setPaymentPhone('');
+  }, [selectedMethod, selectedSubOption]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const redirectTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -999,11 +1010,21 @@ export default function QuickPurchase() {
 
   // Validation
   const canSubmit = useMemo(() => {
+    if (needsPaymentPhone && !isValidPaymentPhone(paymentPhone)) return false;
     if (!selectedTariffId || !selectedPeriodDays || !selectedMethod) return false;
     if (!isValidContact(contactValue)) return false;
     if (isGift && !isValidContact(giftRecipient)) return false;
     return true;
-  }, [selectedTariffId, selectedPeriodDays, selectedMethod, contactValue, isGift, giftRecipient]);
+  }, [
+    selectedTariffId,
+    selectedPeriodDays,
+    selectedMethod,
+    contactValue,
+    isGift,
+    giftRecipient,
+    needsPaymentPhone,
+    paymentPhone,
+  ]);
 
   // Purchase mutation
   const purchaseMutation = useMutation({
@@ -1014,9 +1035,10 @@ export default function QuickPurchase() {
       redirectTimeoutRef.current = setTimeout(() => setIsSubmitting(false), 5000);
     },
     onError: (err) => {
-      const msg = getApiErrorMessage(
+      const msg = getLocalizedApiErrorMessage(
         err,
         t('landing.purchaseError', 'Something went wrong. Please try again.'),
+        t,
       );
       setSubmitError(msg);
       setIsSubmitting(false);
@@ -1045,6 +1067,7 @@ export default function QuickPurchase() {
       contact_type: detectContactType(contactValue),
       contact_value: contactValue.trim(),
       payment_method: paymentMethod,
+      ...(needsPaymentPhone ? { payment_phone: paymentPhone.trim() } : {}),
       language: i18n.language,
       is_gift: isGift,
       referrer: safeSession.getItem('landing_referrer') || undefined,
@@ -1095,7 +1118,11 @@ export default function QuickPurchase() {
 
   // Error state
   if (error || !config) {
-    const errMsg = getApiErrorMessage(error, t('landing.notFound', 'Landing page not found'));
+    const errMsg = getLocalizedApiErrorMessage(
+      error,
+      t('landing.notFound', 'Landing page not found'),
+      t,
+    );
     return <ErrorState message={errMsg} />;
   }
 
@@ -1247,6 +1274,11 @@ export default function QuickPurchase() {
                     />
                   ))}
                 </div>
+                {needsPaymentPhone && (
+                  <div className="mt-4">
+                    <PaymentPhoneInput value={paymentPhone} onChange={setPaymentPhone} />
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
@@ -1268,6 +1300,11 @@ export default function QuickPurchase() {
               currentPrice={currentPrice}
               isSubmitting={isSubmitting}
               canSubmit={canSubmit}
+              focusPaymentPhone={
+                needsPaymentPhone &&
+                !isValidPaymentPhone(paymentPhone) &&
+                isValidContact(contactValue)
+              }
               submitError={submitError}
               onSubmit={handleSubmit}
               stickyPayButton={config?.sticky_pay_button}

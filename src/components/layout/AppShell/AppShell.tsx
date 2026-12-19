@@ -23,12 +23,13 @@ import { PromptDialogHost } from '@/components/PromptDialogHost';
 import { WebBackButton } from '@/components/WebBackButton';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import TicketNotificationBell from '@/components/TicketNotificationBell';
-import { ShieldIcon, LogoutIcon, SunIcon, MoonIcon } from '@/components/icons';
+import { ShieldIcon, SunIcon, MoonIcon } from '@/components/icons';
 
 import { MobileBottomNav } from './MobileBottomNav';
 import { isNavScreen, moreSectionParent, navItems } from './navItems';
 import { NAV_ICONS } from './navIcons';
 import { AppHeader } from './AppHeader';
+import { LogoutButton } from './LogoutButton';
 import { useBackgroundConsumer } from '@/components/backgrounds/BackgroundHost';
 
 interface AppShellProps {
@@ -223,16 +224,13 @@ export function AppShell({ children }: AppShellProps) {
             </button>
             <TicketNotificationBell isAdmin={location.pathname.startsWith('/admin')} />
             <LanguageSwitcher />
-            <button
-              onClick={() => {
+            <LogoutButton
+              variant="icon"
+              onLogout={() => {
                 haptic.impact('light');
                 logout();
               }}
-              className="rounded-xl border border-dark-700/50 bg-dark-800/50 p-2 text-dark-400 transition-colors duration-200 hover:bg-dark-700 hover:text-accent-400"
-              title={t('nav.logout')}
-            >
-              <LogoutIcon className="h-5 w-5" />
-            </button>
+            />
           </div>
         </div>
       </header>

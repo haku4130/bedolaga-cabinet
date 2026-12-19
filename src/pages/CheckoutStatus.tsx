@@ -15,6 +15,7 @@ import {
   type PendingCheckout,
   checkoutTopUpPath,
   clearPendingCheckout,
+  findCheckoutTarget,
   getCheckoutShortfall,
   loadPendingCheckout,
   resolveCheckoutStatus,
@@ -106,9 +107,12 @@ export default function CheckoutStatus() {
       });
       if (recheck.status === 'done') return;
       if (pending.kind === 'renew') {
+        // Дата, от которой продлевали: если продление уже прошло, бот откажет, а не продлит снова.
+        const target = findCheckoutTarget(pending, fresh.subscriptions ?? []);
         await subscriptionApi.renewSubscription(
           pending.periodDays,
           pending.subscriptionId ?? undefined,
+          pending.baselineEndDate ?? target?.end_date ?? undefined,
         );
       } else if (pending.kind === 'devices') {
         await subscriptionApi.purchaseDevices(
@@ -126,6 +130,8 @@ export default function CheckoutStatus() {
           pending.periodDays,
           pending.trafficGb ?? undefined,
           pending.subscriptionId ?? undefined,
+          pending.tariffCheckoutId ?? undefined,
+          pending.deviceSelection ?? undefined,
         );
       }
     },

@@ -29,7 +29,7 @@ import { BackIcon, ChevronRightIcon } from '@/components/icons';
 const TARIFF_MODE_SETTINGS = ['MULTI_TARIFF_ENABLED', 'MAX_ACTIVE_SUBSCRIPTIONS'];
 
 export default function AdminSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { capabilities } = usePlatform();
@@ -55,7 +55,7 @@ export default function AdminSettings() {
   });
 
   const { data: allSettings } = useQuery({
-    queryKey: ['admin-settings'],
+    queryKey: ['admin-settings', i18n.language],
     queryFn: () => adminSettingsApi.getSettings(),
   });
 
@@ -260,7 +260,7 @@ export default function AdminSettings() {
               {!capabilities.hasBackButton && (
                 <button
                   onClick={() => navigate('/admin')}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-dark-700 bg-dark-800 transition-colors hover:border-dark-600"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-dark-700 bg-dark-800 transition-colors hover:border-dark-600"
                   aria-label={t('admin.settings.backToAdmin')}
                 >
                   <BackIcon />
