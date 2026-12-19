@@ -26,6 +26,7 @@ import { BalanceAutopayHint } from '../components/subscription/manage/BalanceAut
 import { CollapsibleSection } from '../components/subscription/manage/CollapsibleSection';
 import { SectionTitle } from '../components/subscription/manage/SectionTitle';
 import { minRenewalPriceKopeks } from '../utils/autopayFunding';
+import { renewalPath } from '../utils/legacySubscription';
 import {
   CopyIcon,
   CheckIcon,
@@ -214,6 +215,9 @@ export default function Subscription() {
     retry: false,
   });
   const whitelistBypassAvailable = whitelistBypass?.available === true;
+  // Опция на паузе живёт и при неактивной подписке: показываем её с призывом продлить.
+  const whitelistBypassPaused = whitelistBypassAvailable && whitelistBypass?.addon?.paused === true;
+  const subscriptionLive = !!subscription && (subscription.is_active || subscription.is_limited);
 
   // Pause subscription mutation
   const pauseMutation = useMutation({
@@ -916,9 +920,9 @@ export default function Subscription() {
 
       {/* Additional Options (Buy Devices) */}
       {subscription &&
-        (subscription.is_active || subscription.is_limited) &&
         !subscription.is_trial &&
-        (subscription.device_limit !== 0 || whitelistBypassAvailable) && (
+        ((subscriptionLive && (subscription.device_limit !== 0 || whitelistBypassAvailable)) ||
+          whitelistBypassPaused) && (
           <div
             className="relative overflow-hidden rounded-3xl"
             style={{
@@ -934,18 +938,19 @@ export default function Subscription() {
 
             {/* Обход белых списков: сам не рисуется, если опция выключена на бэкенде */}
             {whitelistBypassAvailable && (
-              <div className="mb-4">
+              <div className={subscriptionLive ? 'mb-4' : undefined}>
                 <WhitelistBypassSheet
                   open={showWhitelistBypass}
                   onOpen={() => setShowWhitelistBypass(true)}
                   onClose={() => setShowWhitelistBypass(false)}
                   subscriptionId={subscriptionId}
                   isDark={isDark}
+                  renewTo={renewalPath(subscription, isMultiTariff)}
                 />
               </div>
             )}
 
-            {subscription.device_limit !== 0 && (
+            {subscriptionLive && subscription.device_limit !== 0 && (
               <>
                 {/* Buy Devices */}
                 <DeviceTopupSheet
@@ -977,7 +982,7 @@ export default function Subscription() {
             )}
 
             {/* Buy Traffic */}
-            {subscription.traffic_limit_gb > 0 && (
+            {subscriptionLive && subscription.traffic_limit_gb > 0 && (
               <div className="mt-4">
                 <TrafficTopupSheet
                   open={showTrafficTopup}
@@ -994,7 +999,7 @@ export default function Subscription() {
             )}
 
             {/* Server Management - only in classic mode */}
-            {!isTariffsMode && (
+            {subscriptionLive && !isTariffsMode && (
               <div className="mt-4">
                 <ServerManagementSheet
                   open={showServerManagement}

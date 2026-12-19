@@ -1,8 +1,11 @@
 import apiClient from './client';
 
 export interface WhitelistBypassAddon {
-  status: 'active' | 'limited' | 'expired' | 'revoked' | string;
+  status: 'active' | 'limited' | 'paused' | 'expired' | 'revoked' | string;
   running: boolean;
+  /** Подписка неактивна: остаток дней и ГБ заморожен до её продления, running=false. */
+  paused: boolean;
+  paused_remaining_seconds: number | null;
   used_bytes: number;
   limit_bytes: number;
   end_date: string | null;

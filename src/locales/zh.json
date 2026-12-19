@@ -10351,7 +10351,7 @@
     "detailsApps": "Requires Happ or INCY (Android, iPhone, Windows). Clash Mi, FlClash, Karing and Shadowrocket do not support this location.",
     "detailsUpload": "下载快，上传慢（约 3 Mbit/s）。",
     "detailsTip": "仅在白名单开启时使用该节点，流量更耐用。",
-    "subEndsFirst": "订阅有效期至 {{date}}。订阅到期后，在续订之前该附加项不可用。",
+    "subEndsFirst": "订阅有效期至 {{date}}。订阅到期后，附加项将暂停，续订后按剩余量继续。",
     "buy": "以 {{price}} 开通",
     "fromBalance": "从余额扣款",
     "notEligible": "需要有效的付费订阅。",
@@ -10366,6 +10366,11 @@
     "topupDone": "已增加 {{gb}} GB",
     "price_other": "{{price}} / {{count}} 天 · {{gb}} GB",
     "topupConfirm": "增加 {{gb}} GB？将从余额扣除 {{price}}，流量计入当前周期（至 {{date}}）。",
-    "topupPay": "支付 {{price}}"
+    "topupPay": "支付 {{price}}",
+    "rowPaused_other": "已暂停 · 保留 {{count}} 天和 {{left}} GB",
+    "statePaused": "已暂停：订阅未激活",
+    "pausedSaved_other": "已保留 {{count}} 天和 {{left}} GB，续订后附加项立即恢复。",
+    "renewSubscription": "续订",
+    "topupConfirmPaused": "加购 {{gb}} GB？将从余额扣除 {{price}}。附加项已暂停：流量将加入保留的余量。"
   }
 }

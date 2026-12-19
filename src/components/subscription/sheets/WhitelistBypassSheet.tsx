@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { whitelistBypassApi, type WhitelistBypassInfo } from '../../../api/whitelistBypass';
@@ -24,12 +25,18 @@ const gb = (bytes: number) => {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 };
 
+// Как в боте: остаток паузы в днях с округлением вверх, не меньше одного.
+export const pausedDays = (seconds: number | null) =>
+  Math.max(1, Math.ceil((seconds ?? 0) / 86_400));
+
 export interface WhitelistBypassSheetProps {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
   subscriptionId: number | undefined;
   isDark: boolean;
+  /** Куда вести продлевать подписку, пока опция на паузе. */
+  renewTo?: string;
 }
 
 export function WhitelistBypassSheet({
@@ -38,6 +45,7 @@ export function WhitelistBypassSheet({
   onClose,
   subscriptionId,
   isDark,
+  renewTo,
 }: WhitelistBypassSheetProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -83,7 +91,15 @@ export function WhitelistBypassSheet({
 
   if (!data?.available) return null;
 
-  const addon = data.addon?.running ? data.addon : null;
+  // На паузе опция не работает, но докупка ГБ и автопродление доступны.
+  const addon = data.addon?.running || data.addon?.paused ? data.addon : null;
+  const paused = addon?.paused === true;
+  const saved = addon
+    ? {
+        count: pausedDays(addon.paused_remaining_seconds),
+        left: gb(Math.max(0, addon.limit_bytes - addon.used_bytes)),
+      }
+    : null;
   const panel = isDark
     ? 'border-dark-700/50 bg-dark-800/50'
     : 'border-champagne-300/60 bg-champagne-200/40';
@@ -91,12 +107,14 @@ export function WhitelistBypassSheet({
 
   if (!open) {
     const hint = addon
-      ? addon.status === 'limited'
-        ? t('whitelistBypass.rowLimited')
-        : t('whitelistBypass.rowActive', {
-            used: gb(addon.used_bytes),
-            limit: gb(addon.limit_bytes),
-          })
+      ? paused
+        ? t('whitelistBypass.rowPaused', saved ?? {})
+        : addon.status === 'limited'
+          ? t('whitelistBypass.rowLimited')
+          : t('whitelistBypass.rowActive', {
+              used: gb(addon.used_bytes),
+              limit: gb(addon.limit_bytes),
+            })
       : t('whitelistBypass.rowOffer', { price });
     return (
       <button
@@ -136,12 +154,26 @@ export function WhitelistBypassSheet({
       {addon ? (
         <div className="space-y-4">
           <div
-            className={`text-sm ${addon.status === 'limited' ? 'text-error-400' : 'text-success-400'}`}
+            className={`text-sm ${paused ? 'text-warning-300' : addon.status === 'limited' ? 'text-error-400' : 'text-success-400'}`}
           >
-            {addon.status === 'limited'
-              ? t('whitelistBypass.stateLimited')
-              : t('whitelistBypass.stateActive')}
+            {paused
+              ? t('whitelistBypass.statePaused')
+              : addon.status === 'limited'
+                ? t('whitelistBypass.stateLimited')
+                : t('whitelistBypass.stateActive')}
           </div>
+          {paused && (
+            <>
+              <div className="text-sm text-dark-300">
+                {t('whitelistBypass.pausedSaved', saved ?? {})}
+              </div>
+              {renewTo && (
+                <Link to={renewTo} className="btn-primary flex w-full py-3">
+                  {t('whitelistBypass.renewSubscription')}
+                </Link>
+              )}
+            </>
+          )}
           <div>
             <div className="mb-1 flex justify-between text-sm text-dark-300">
               <span>
@@ -160,9 +192,11 @@ export function WhitelistBypassSheet({
               />
             </div>
           </div>
-          <div className="text-sm text-dark-300">
-            {t('whitelistBypass.validUntil', { date: formatShortDate(addon.end_date) })}
-          </div>
+          {!paused && (
+            <div className="text-sm text-dark-300">
+              {t('whitelistBypass.validUntil', { date: formatShortDate(addon.end_date) })}
+            </div>
+          )}
           <div className="flex items-center justify-between gap-4">
             <div>
               <div className="text-sm text-dark-100">{t('whitelistBypass.autopay')}</div>
@@ -180,24 +214,24 @@ export function WhitelistBypassSheet({
           {confirmTopup ? (
             <div className="space-y-3 rounded-[14px] border border-dark-700/50 p-3">
               <div className="text-sm text-dark-200">
-                {t('whitelistBypass.topupConfirm', {
+                {t(paused ? 'whitelistBypass.topupConfirmPaused' : 'whitelistBypass.topupConfirm', {
                   gb: data.topup_gb,
                   price: rubles(data.topup_price_kopeks),
                   date: formatShortDate(addon.end_date),
                 })}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => topup.mutate()}
                   disabled={topup.isPending}
-                  className="btn-primary flex-1 py-3"
+                  className="btn-primary min-w-[8rem] flex-1 py-3"
                 >
                   {t('whitelistBypass.topupPay', { price: rubles(data.topup_price_kopeks) })}
                 </button>
                 <button
                   onClick={() => setConfirmTopup(false)}
                   disabled={topup.isPending}
-                  className="btn-secondary flex-1 py-3"
+                  className="btn-secondary min-w-[8rem] flex-1 py-3"
                 >
                   {t('common.cancel')}
                 </button>

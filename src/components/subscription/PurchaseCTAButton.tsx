@@ -6,6 +6,7 @@ import type { Subscription } from '../../types';
 import {
   canOpenTariffSwitch,
   needsTariff,
+  renewalPath,
   tariffSelectionPath,
 } from '../../utils/legacySubscription';
 import { buttonVariants } from '@/components/primitives/Button/Button.variants';
@@ -83,18 +84,7 @@ export default function PurchaseCTAButton({
           ? t('subscription.cta.renewHint', 'Продление подписки')
           : t('subscription.cta.activeHint');
 
-  // Legacy (no tariff) → tariff catalog pinned to this subscription
-  // Trial → purchase page (buy a real tariff, trial can't be renewed)
-  // Multi-tariff active → per-subscription renew page
-  // Otherwise → purchase page
-  const linkTo =
-    requiresTariff && subscription?.id
-      ? tariffSelectionPath(subscription.id)
-      : isTrial
-        ? '/subscription/purchase'
-        : isMultiTariff && subscription?.id
-          ? `/subscriptions/${subscription.id}/renew`
-          : '/subscription/purchase';
+  const linkTo = renewalPath(subscription, isMultiTariff);
 
   return (
     <Link to={linkTo} className="block">

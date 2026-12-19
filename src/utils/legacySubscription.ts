@@ -29,6 +29,20 @@ export function tariffSelectionPath(subscriptionId: number): string {
   return `/subscription/purchase?subscriptionId=${subscriptionId}`;
 }
 
+/**
+ * Куда ведёт «продлить/оформить»: старая — на витрину тарифов, пробная — на покупку,
+ * мультитариф — на продление этой подписки, иначе — на покупку.
+ */
+export function renewalPath(
+  subscription: Pick<Subscription, 'id' | 'is_trial' | 'requires_tariff_selection'> | null,
+  isMultiTariff: boolean,
+): string {
+  if (needsTariff(subscription) && subscription?.id) return tariffSelectionPath(subscription.id);
+  if (subscription?.is_trial) return '/subscription/purchase';
+  if (isMultiTariff && subscription?.id) return `/subscriptions/${subscription.id}/renew`;
+  return '/subscription/purchase';
+}
+
 /** Смена оплаченного тарифа доступна и при исчерпанном трафике, пока действует срок. */
 export function canOpenTariffSwitch(
   subscription:

@@ -3,6 +3,7 @@ import {
   hasLegacySubscription,
   needsTariff,
   planTitle,
+  renewalPath,
   showsAddonOptions,
   showsAutopayToggle,
   tariffSelectionPath,
@@ -28,6 +29,21 @@ describe('needsTariff', () => {
 describe('tariffSelectionPath', () => {
   it('ведёт на витрину тарифов с этой подпиской', () => {
     expect(tariffSelectionPath(42)).toBe('/subscription/purchase?subscriptionId=42');
+  });
+});
+
+describe('renewalPath', () => {
+  const sub = { id: 7, is_trial: false, requires_tariff_selection: false };
+  it('старую — на витрину тарифов, пробную и без подписки — на покупку', () => {
+    expect(renewalPath({ ...sub, requires_tariff_selection: true }, true)).toBe(
+      '/subscription/purchase?subscriptionId=7',
+    );
+    expect(renewalPath({ ...sub, is_trial: true }, true)).toBe('/subscription/purchase');
+    expect(renewalPath(null, true)).toBe('/subscription/purchase');
+  });
+  it('в мультитарифе — продление этой подписки, иначе — покупка', () => {
+    expect(renewalPath(sub, true)).toBe('/subscriptions/7/renew');
+    expect(renewalPath(sub, false)).toBe('/subscription/purchase');
   });
 });
 

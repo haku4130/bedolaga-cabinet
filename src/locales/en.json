@@ -10482,7 +10482,7 @@
     "detailsApps": "Requires Happ or INCY (Android, iPhone, Windows). Clash Mi, FlClash, Karing and Shadowrocket do not support this location.",
     "detailsUpload": "Downloads are fast, uploads are slow (about 3 Mbit/s).",
     "detailsTip": "Use this location only while whitelists are on: your GB will last longer.",
-    "subEndsFirst": "Your subscription is valid until {{date}}. Once it ends, the add-on will not work until the subscription is renewed.",
+    "subEndsFirst": "Your subscription is valid until {{date}}. Once it ends, the add-on pauses and resumes with the remainder after renewal.",
     "buy": "Add for {{price}}",
     "fromBalance": "Charged from your balance",
     "notEligible": "Requires an active paid subscription.",
@@ -10496,6 +10496,13 @@
     "bought": "Add-on is active. Refresh the subscription in Happ or INCY — the \"🛡 Белые списки (CDN)\" location will appear.",
     "topupDone": "{{gb}} GB added",
     "topupConfirm": "Add {{gb}} GB? {{price}} will be charged from your balance; the GB are added to the current period until {{date}}.",
-    "topupPay": "Pay {{price}}"
+    "topupPay": "Pay {{price}}",
+    "rowPaused_one": "Paused · {{count}} day and {{left}} GB saved",
+    "rowPaused_other": "Paused · {{count}} days and {{left}} GB saved",
+    "statePaused": "Paused: your subscription is inactive",
+    "pausedSaved_one": "Saved: {{count}} day and {{left}} GB. The add-on resumes right after you renew the subscription.",
+    "pausedSaved_other": "Saved: {{count}} days and {{left}} GB. The add-on resumes right after you renew the subscription.",
+    "renewSubscription": "Renew subscription",
+    "topupConfirmPaused": "Top up {{gb}} GB? {{price}} will be charged from your balance. The add-on is paused: the GB will be added to the saved remainder."
   }
 }

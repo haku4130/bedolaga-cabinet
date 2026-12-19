@@ -8,9 +8,13 @@ import type { WhitelistBypassInfo } from '../../../api/whitelistBypass';
 
 /** Опция «Обход белых списков» в кабинете: предложение, статус, нехватка баланса. */
 
+const tCalls = vi.hoisted(() => [] as Array<[string, Record<string, unknown> | undefined]>);
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: Record<string, unknown>) => {
+      tCalls.push([key, options]);
+      return key;
+    },
     i18n: { language: 'ru', changeLanguage: () => Promise.resolve() },
   }),
   Trans: ({ children }: { children?: unknown }) => children ?? null,
@@ -43,7 +47,20 @@ const offer: WhitelistBypassInfo = {
   addon: null,
 };
 
-const renderSheet = async (open = true) => {
+const pausedAddon = {
+  status: 'paused',
+  running: false,
+  used_bytes: 12 * GB,
+  limit_bytes: 50 * GB,
+  end_date: new Date(Date.now() - 86_400_000).toISOString(),
+  autopay: true,
+  paused: true,
+  paused_remaining_seconds: 10 * 86_400 + 1,
+};
+
+const optionsOf = (key: string) => tCalls.filter(([k]) => k === key).pop()?.[1];
+
+const renderSheet = async (open = true, renewTo?: string) => {
   const { WhitelistBypassSheet } = await import('./WhitelistBypassSheet');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -55,13 +72,17 @@ const renderSheet = async (open = true) => {
           onClose={() => {}}
           subscriptionId={16}
           isDark
+          renewTo={renewTo}
         />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  tCalls.length = 0;
+});
 afterEach(cleanup);
 
 describe('WhitelistBypassSheet', () => {
@@ -83,6 +104,8 @@ describe('WhitelistBypassSheet', () => {
         limit_bytes: 30 * GB,
         end_date: null,
         autopay: true,
+        paused: false,
+        paused_remaining_seconds: null,
       },
     });
     await renderSheet();
@@ -133,6 +156,8 @@ describe('WhitelistBypassSheet', () => {
         limit_bytes: 30 * GB,
         end_date: new Date().toISOString(),
         autopay: true,
+        paused: false,
+        paused_remaining_seconds: null,
       },
     });
     api.topup.mockResolvedValue(offer);
@@ -155,9 +180,78 @@ describe('WhitelistBypassSheet', () => {
         limit_bytes: 30 * GB,
         end_date: null,
         autopay: true,
+        paused: false,
+        paused_remaining_seconds: null,
       },
     });
     await renderSheet(false);
     expect(await screen.findByText('whitelistBypass.rowActive')).toBeTruthy();
+  });
+
+  it('опция на паузе: сохранённый остаток, продление подписки, без срока действия', async () => {
+    api.get.mockResolvedValue({ ...offer, eligible: false, addon: pausedAddon });
+    await renderSheet(true, '/subscriptions/16/renew');
+    expect(await screen.findByText('whitelistBypass.statePaused')).toBeTruthy();
+    expect(screen.getByText('whitelistBypass.pausedSaved')).toBeTruthy();
+    expect(optionsOf('whitelistBypass.pausedSaved')).toEqual({ count: 11, left: '38' });
+    const renew = screen.getByRole('link', { name: 'whitelistBypass.renewSubscription' });
+    expect(renew.getAttribute('href')).toBe('/subscriptions/16/renew');
+    expect(screen.queryByText('whitelistBypass.validUntil')).toBeNull();
+    expect(screen.queryByText('whitelistBypass.stateActive')).toBeNull();
+    expect(screen.queryByText('whitelistBypass.buy')).toBeNull();
+  });
+
+  it('на паузе докупка и автопродление работают', async () => {
+    api.get.mockResolvedValue({ ...offer, eligible: false, addon: pausedAddon });
+    api.setAutopay.mockResolvedValue({
+      ...offer,
+      eligible: false,
+      addon: { ...pausedAddon, autopay: false },
+    });
+    api.topup.mockResolvedValue({ ...offer, eligible: false, addon: pausedAddon });
+    await renderSheet();
+    fireEvent.click(await screen.findByRole('switch', { name: 'whitelistBypass.autopay' }));
+    await waitFor(() => expect(api.setAutopay).toHaveBeenCalledWith(false, 16));
+    fireEvent.click(screen.getByText('whitelistBypass.topup'));
+    expect(screen.getByText('whitelistBypass.topupConfirmPaused')).toBeTruthy();
+    expect(screen.queryByText('whitelistBypass.topupConfirm')).toBeNull();
+    fireEvent.click(screen.getByText('whitelistBypass.topupPay'));
+    await waitFor(() => expect(api.topup).toHaveBeenCalledWith(16));
+  });
+
+  it('без ссылки на продление кнопку не рисует', async () => {
+    api.get.mockResolvedValue({ ...offer, addon: pausedAddon });
+    await renderSheet();
+    await screen.findByText('whitelistBypass.statePaused');
+    expect(screen.queryByText('whitelistBypass.renewSubscription')).toBeNull();
+  });
+
+  it('свёрнутый вид на паузе показывает сохранённый остаток', async () => {
+    api.get.mockResolvedValue({ ...offer, addon: pausedAddon });
+    await renderSheet(false);
+    expect(await screen.findByText('whitelistBypass.rowPaused')).toBeTruthy();
+    expect(optionsOf('whitelistBypass.rowPaused')).toEqual({ count: 11, left: '38' });
+  });
+
+  it('кончившаяся опция без паузы снова предлагается к покупке', async () => {
+    api.get.mockResolvedValue({
+      ...offer,
+      addon: { ...pausedAddon, status: 'expired', paused: false, paused_remaining_seconds: null },
+    });
+    await renderSheet();
+    expect(await screen.findByText('whitelistBypass.buy')).toBeTruthy();
+    expect(screen.queryByText('whitelistBypass.statePaused')).toBeNull();
+  });
+});
+
+describe('pausedDays', () => {
+  it('округляет вверх и не опускается ниже дня, как бот', async () => {
+    const { pausedDays } = await import('./WhitelistBypassSheet');
+    expect(pausedDays(null)).toBe(1);
+    expect(pausedDays(0)).toBe(1);
+    expect(pausedDays(3_600)).toBe(1);
+    expect(pausedDays(86_400)).toBe(1);
+    expect(pausedDays(86_401)).toBe(2);
+    expect(pausedDays(30 * 86_400)).toBe(30);
   });
 });
